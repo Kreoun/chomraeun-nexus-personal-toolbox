@@ -1,0 +1,6 @@
+{
+  "name": "Nexus Personal Toolbox",
+  "description": "All-in-one personal operating system for scheduling, knowledge wiki, research synthesis, developer tools, AI agents, habit tracking, financial records, books library, resource curation, and universal backup.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

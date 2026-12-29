@@ -1,0 +1,387 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Hardened Primitives ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTags(tags) {
+      return tags is list
+        && tags.size() <= 12
+        && (tags.size() == 0 || (tags[0] is string && tags[0].size() <= 40));
+    }
+
+    // --- Validation Blueprints ---
+    function isValidBookmark(data, userId) {
+      return data.ownerId is string
+        && data.ownerId == userId
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 200
+        && data.url is string && data.url.size() >= 8 && data.url.size() <= 1000 && data.url.matches('^https?://.+')
+        && data.category in ['tools', 'articles', 'design', 'dev', 'reading', 'ai', 'agents', 'vibecoding', 'science', 'cs']
+        && data.isFavorite is bool
+        && (!('folder' in data) || (data.folder is string && data.folder.size() <= 80))
+        && (!('status' in data) || data.status in ['saved', 'testing', 'daily', 'dropped', 'archived'])
+        && (!('pricing' in data) || data.pricing in ['free', 'freemium', 'paid', 'opensource'])
+        && (!('rating' in data) || (data.rating is int && data.rating >= 0 && data.rating <= 5))
+        && (!('lastTested' in data) || (data.lastTested is string && data.lastTested.size() <= 20))
+        && (!('pros' in data) || (data.pros is string && data.pros.size() <= 400))
+        && (!('cons' in data) || (data.cons is string && data.cons.size() <= 400))
+        && (!('tags' in data) || isValidTags(data.tags))
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 2000))
+        && (!('addedAt' in data) || (data.addedAt is string && data.addedAt.size() <= 20))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidNote(data, userId) {
+      return data.ownerId is string
+        && data.ownerId == userId
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 200
+        && data.content is string && data.content.size() <= 20000
+        && data.category is string && data.category.size() <= 80
+        && data.folder is string && data.folder.size() <= 80
+        && (!('tags' in data) || isValidTags(data.tags))
+        && (!('pinned' in data) || data.pinned is bool)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBranding(data, userId) {
+      return data.ownerId is string
+        && data.ownerId == userId
+        && data.themeId is string && data.themeId.size() >= 1 && data.themeId.size() <= 64 && data.themeId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.animationMode in ['full', 'subtle', 'off']
+        && data.fontScale in ['compact', 'default', 'comfortable']
+        && (!('siteName' in data) || (data.siteName is string && data.siteName.size() <= 80))
+        && (!('siteTagline' in data) || (data.siteTagline is string && data.siteTagline.size() <= 120))
+        && (!('customAccent' in data) || (data.customAccent is string && data.customAccent.size() <= 24))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidProfile(data, userId) {
+      return data.ownerId is string
+        && data.ownerId == userId
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && (!('title' in data) || (data.title is string && data.title.size() <= 160))
+        && (!('location' in data) || (data.location is string && data.location.size() <= 160))
+        && (!('phone' in data) || (data.phone is string && data.phone.size() <= 60))
+        && (!('email' in data) || (data.email is string && data.email.size() <= 160))
+        && (!('summary' in data) || (data.summary is string && data.summary.size() <= 1200))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidEvent(data, userId) {
+      return data.ownerId is string
+        && data.ownerId == userId
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 200
+        && (!('description' in data) || (data.description is string && data.description.size() <= 1000))
+        && data.date is string && data.date.size() <= 20
+        && data.startTime is string && data.startTime.size() <= 12
+        && data.endTime is string && data.endTime.size() <= 12
+        && data.category in ['work', 'personal', 'learning', 'health', 'meeting']
+        && data.priority in ['low', 'medium', 'high']
+        && (!('isCompleted' in data) || data.isCompleted is bool)
+        && (!('status' in data) || data.status in ['todo', 'in_progress', 'done'])
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidHabit(data, userId) {
+      return data.ownerId is string
+        && data.ownerId == userId
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 140
+        && data.category in ['health', 'mind', 'code', 'finance', 'lifestyle']
+        && data.frequency in ['daily', 'weekdays', 'weekends']
+        && data.targetDaysPerWeek is int && data.targetDaysPerWeek >= 1 && data.targetDaysPerWeek <= 7
+        && (!('completedDates' in data) || (data.completedDates is list && data.completedDates.size() <= 365 && (data.completedDates.size() == 0 || (data.completedDates[0] is string && data.completedDates[0].size() <= 20))))
+        && (!('currentStreak' in data) || (data.currentStreak is int && data.currentStreak >= 0 && data.currentStreak <= 10000))
+        && (!('bestStreak' in data) || (data.bestStreak is int && data.bestStreak >= 0 && data.bestStreak <= 10000))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTransaction(data, userId) {
+      return data.ownerId is string
+        && data.ownerId == userId
+        && data.type in ['income', 'expense']
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 80
+        && data.amount is number && data.amount >= 0 && data.amount <= 1000000000
+        && data.currency is string && data.currency.size() >= 1 && data.currency.size() <= 10
+        && data.date is string && data.date.size() <= 20
+        && (!('description' in data) || (data.description is string && data.description.size() <= 400))
+        && (!('account' in data) || (data.account is string && data.account.size() <= 80))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBook(data, userId) {
+      return data.ownerId is string
+        && data.ownerId == userId
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 200
+        && data.author is string && data.author.size() <= 160
+        && data.status in ['want-to-read', 'reading', 'completed', 'on-hold']
+        && (!('rating' in data) || (data.rating is int && data.rating >= 0 && data.rating <= 5))
+        && (!('currentPage' in data) || (data.currentPage is int && data.currentPage >= 0 && data.currentPage <= 20000))
+        && (!('totalPages' in data) || (data.totalPages is int && data.totalPages >= 0 && data.totalPages <= 20000))
+        && (!('genre' in data) || (data.genre is string && data.genre.size() <= 80))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAsset(data, userId) {
+      return data.ownerId is string
+        && data.ownerId == userId
+        && data.code is string && data.code.size() >= 1 && data.code.size() <= 64
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 200
+        && data.category is string && data.category.size() <= 60
+        && (!('location' in data) || (data.location is string && data.location.size() <= 160))
+        && (!('purchaseDate' in data) || (data.purchaseDate is string && data.purchaseDate.size() <= 20))
+        && data.cost is number && data.cost >= 0 && data.cost <= 1000000000
+        && (!('salvageValue' in data) || (data.salvageValue is number && data.salvageValue >= 0 && data.salvageValue <= 1000000000))
+        && (!('usefulLifeYears' in data) || (data.usefulLifeYears is number && data.usefulLifeYears >= 0 && data.usefulLifeYears <= 100))
+        && data.status in ['active', 'maintenance', 'disposed']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // --- User Bookmarks ---
+    match /users/{userId}/bookmarks/{bookmarkId} {
+      allow get: if isValidId(userId) && isValidId(bookmarkId) && isOwner(userId);
+      allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+      allow create: if isOwner(userId)
+        && isValidId(userId)
+        && isValidId(bookmarkId)
+        && incoming().keys().hasAll(['ownerId', 'title', 'url', 'category', 'isFavorite', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['ownerId', 'title', 'url', 'category', 'folder', 'status', 'pricing', 'rating', 'lastTested', 'pros', 'cons', 'tags', 'notes', 'isFavorite', 'addedAt', 'createdAt', 'updatedAt'])
+        && isValidBookmark(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isOwner(userId)
+        && isValidId(userId)
+        && isValidId(bookmarkId)
+        && isValidBookmark(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'url', 'category', 'folder', 'status', 'pricing', 'rating', 'lastTested', 'pros', 'cons', 'tags', 'notes', 'isFavorite', 'addedAt', 'updatedAt']);
+      allow delete: if isValidId(userId) && isValidId(bookmarkId) && isOwner(userId);
+    }
+
+    // --- User Notes ---
+    match /users/{userId}/notes/{noteId} {
+      allow get: if isValidId(userId) && isValidId(noteId) && isOwner(userId);
+      allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+      allow create: if isOwner(userId)
+        && isValidId(userId)
+        && isValidId(noteId)
+        && incoming().keys().hasAll(['ownerId', 'title', 'content', 'category', 'folder', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['ownerId', 'title', 'content', 'category', 'folder', 'tags', 'pinned', 'createdAt', 'updatedAt'])
+        && isValidNote(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isOwner(userId)
+        && isValidId(userId)
+        && isValidId(noteId)
+        && isValidNote(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'content', 'category', 'folder', 'tags', 'pinned', 'updatedAt']);
+      allow delete: if isValidId(userId) && isValidId(noteId) && isOwner(userId);
+    }
+
+    // --- User Lightweight Theme & Branding Preferences ---
+    match /users/{userId}/preferences/{prefId} {
+      allow get: if isValidId(userId) && isValidId(prefId) && prefId == 'branding' && isOwner(userId);
+      allow list: if false;
+      allow create: if isOwner(userId)
+        && isValidId(userId)
+        && isValidId(prefId)
+        && prefId == 'branding'
+        && incoming().keys().hasAll(['ownerId', 'themeId', 'animationMode', 'fontScale', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['ownerId', 'themeId', 'siteName', 'siteTagline', 'animationMode', 'customAccent', 'fontScale', 'createdAt', 'updatedAt'])
+        && isValidBranding(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isOwner(userId)
+        && isValidId(userId)
+        && isValidId(prefId)
+        && prefId == 'branding'
+        && isValidBranding(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['themeId', 'siteName', 'siteTagline', 'animationMode', 'customAccent', 'fontScale', 'updatedAt']);
+      allow delete: if isValidId(userId) && isValidId(prefId) && prefId == 'branding' && isOwner(userId);
+    }
+
+    // --- Isolated Private Profile PII ---
+    match /users/{userId}/private/{docId} {
+      allow get: if isValidId(userId) && isValidId(docId) && docId == 'profile' && isOwner(userId);
+      allow list: if false;
+      allow create: if isOwner(userId)
+        && isValidId(userId)
+        && isValidId(docId)
+        && docId == 'profile'
+        && incoming().keys().hasAll(['ownerId', 'name', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['ownerId', 'name', 'title', 'location', 'phone', 'email', 'summary', 'createdAt', 'updatedAt'])
+        && isValidProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isOwner(userId)
+        && isValidId(userId)
+        && isValidId(docId)
+        && docId == 'profile'
+        && isValidProfile(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'title', 'location', 'phone', 'email', 'summary', 'updatedAt']);
+      allow delete: if isValidId(userId) && isValidId(docId) && docId == 'profile' && isOwner(userId);
+    }
+
+    // --- User Schedule Events & Kanban Tasks ---
+    match /users/{userId}/events/{eventId} {
+      allow get: if isValidId(userId) && isValidId(eventId) && isOwner(userId);
+      allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+      allow create: if isOwner(userId)
+        && isValidId(userId)
+        && isValidId(eventId)
+        && incoming().keys().hasAll(['ownerId', 'title', 'date', 'startTime', 'endTime', 'category', 'priority', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['ownerId', 'title', 'description', 'date', 'startTime', 'endTime', 'category', 'priority', 'isCompleted', 'status', 'createdAt', 'updatedAt'])
+        && isValidEvent(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isOwner(userId)
+        && isValidId(userId)
+        && isValidId(eventId)
+        && isValidEvent(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'date', 'startTime', 'endTime', 'category', 'priority', 'isCompleted', 'status', 'updatedAt']);
+      allow delete: if isValidId(userId) && isValidId(eventId) && isOwner(userId);
+    }
+
+    // --- User Habits ---
+    match /users/{userId}/habits/{habitId} {
+      allow get: if isValidId(userId) && isValidId(habitId) && isOwner(userId);
+      allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+      allow create: if isOwner(userId)
+        && isValidId(userId)
+        && isValidId(habitId)
+        && incoming().keys().hasAll(['ownerId', 'name', 'category', 'frequency', 'targetDaysPerWeek', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['ownerId', 'name', 'category', 'frequency', 'targetDaysPerWeek', 'completedDates', 'currentStreak', 'bestStreak', 'createdAt', 'updatedAt'])
+        && isValidHabit(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isOwner(userId)
+        && isValidId(userId)
+        && isValidId(habitId)
+        && isValidHabit(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'category', 'frequency', 'targetDaysPerWeek', 'completedDates', 'currentStreak', 'bestStreak', 'updatedAt']);
+      allow delete: if isValidId(userId) && isValidId(habitId) && isOwner(userId);
+    }
+
+    // --- User Finance Transactions ---
+    match /users/{userId}/transactions/{txId} {
+      allow get: if isValidId(userId) && isValidId(txId) && isOwner(userId);
+      allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+      allow create: if isOwner(userId)
+        && isValidId(userId)
+        && isValidId(txId)
+        && incoming().keys().hasAll(['ownerId', 'type', 'category', 'amount', 'currency', 'date', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['ownerId', 'type', 'category', 'amount', 'currency', 'date', 'description', 'account', 'createdAt', 'updatedAt'])
+        && isValidTransaction(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isOwner(userId)
+        && isValidId(userId)
+        && isValidId(txId)
+        && isValidTransaction(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['type', 'category', 'amount', 'currency', 'date', 'description', 'account', 'updatedAt']);
+      allow delete: if isValidId(userId) && isValidId(txId) && isOwner(userId);
+    }
+
+    // --- User Books Library ---
+    match /users/{userId}/books/{bookId} {
+      allow get: if isValidId(userId) && isValidId(bookId) && isOwner(userId);
+      allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+      allow create: if isOwner(userId)
+        && isValidId(userId)
+        && isValidId(bookId)
+        && incoming().keys().hasAll(['ownerId', 'title', 'author', 'status', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['ownerId', 'title', 'author', 'status', 'rating', 'currentPage', 'totalPages', 'genre', 'createdAt', 'updatedAt'])
+        && isValidBook(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isOwner(userId)
+        && isValidId(userId)
+        && isValidId(bookId)
+        && isValidBook(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'author', 'status', 'rating', 'currentPage', 'totalPages', 'genre', 'updatedAt']);
+      allow delete: if isValidId(userId) && isValidId(bookId) && isOwner(userId);
+    }
+
+    // --- User Fixed Assets Register ---
+    match /users/{userId}/assets/{assetId} {
+      allow get: if isValidId(userId) && isValidId(assetId) && isOwner(userId);
+      allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+      allow create: if isOwner(userId)
+        && isValidId(userId)
+        && isValidId(assetId)
+        && incoming().keys().hasAll(['ownerId', 'code', 'name', 'category', 'cost', 'status', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['ownerId', 'code', 'name', 'category', 'location', 'purchaseDate', 'cost', 'salvageValue', 'usefulLifeYears', 'status', 'createdAt', 'updatedAt'])
+        && isValidAsset(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isOwner(userId)
+        && isValidId(userId)
+        && isValidId(assetId)
+        && isValidAsset(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['code', 'name', 'category', 'location', 'purchaseDate', 'cost', 'salvageValue', 'usefulLifeYears', 'status', 'updatedAt']);
+      allow delete: if isValidId(userId) && isValidId(assetId) && isOwner(userId);
+    }
+  }
+}

@@ -1,0 +1,221 @@
+{
+  "entities": {
+    "BookmarkItem": {
+      "title": "BookmarkItem",
+      "description": "A saved web link, AI tool, paper, or Vibe Coding resource with Test-Bench review metadata.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "url": { "type": "string", "minLength": 8, "maxLength": 1000, "pattern": "^https?://.+" },
+        "category": {
+          "type": "string",
+          "enum": ["tools", "articles", "design", "dev", "reading", "ai", "agents", "vibecoding", "science", "cs"]
+        },
+        "folder": { "type": "string", "maxLength": 80 },
+        "status": {
+          "type": "string",
+          "enum": ["saved", "testing", "daily", "dropped", "archived"]
+        },
+        "pricing": {
+          "type": "string",
+          "enum": ["free", "freemium", "paid", "opensource"]
+        },
+        "rating": { "type": "integer", "description": "Rating from 0 (unrated) to 5" },
+        "lastTested": { "type": "string", "maxLength": 20 },
+        "pros": { "type": "string", "maxLength": 400 },
+        "cons": { "type": "string", "maxLength": 400 },
+        "tags": { "type": "array", "description": "Up to 12 short string tags" },
+        "notes": { "type": "string", "maxLength": 2000 },
+        "isFavorite": { "type": "boolean" },
+        "addedAt": { "type": "string", "maxLength": 20 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "title", "url", "category", "isFavorite", "createdAt", "updatedAt"]
+    },
+    "NoteItem": {
+      "title": "NoteItem",
+      "description": "A Markdown note stored in the user's personal Knowledge Wiki.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "content": { "type": "string", "maxLength": 20000 },
+        "category": { "type": "string", "maxLength": 80 },
+        "folder": { "type": "string", "maxLength": 80 },
+        "tags": { "type": "array", "description": "Up to 12 short string tags" },
+        "pinned": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "title", "content", "category", "folder", "createdAt", "updatedAt"]
+    },
+    "BrandingPreference": {
+      "title": "BrandingPreference",
+      "description": "Lightweight theme and animation preferences synced across devices (no base64 images).",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "themeId": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "siteName": { "type": "string", "maxLength": 80 },
+        "siteTagline": { "type": "string", "maxLength": 120 },
+        "animationMode": { "type": "string", "enum": ["full", "subtle", "off"] },
+        "customAccent": { "type": "string", "maxLength": 24 },
+        "fontScale": { "type": "string", "enum": ["compact", "default", "comfortable"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "themeId", "animationMode", "fontScale", "createdAt", "updatedAt"]
+    },
+    "PrivateProfile": {
+      "title": "PrivateProfile",
+      "description": "Private owner profile & PII contact details strictly scoped to the authenticated owner.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "title": { "type": "string", "maxLength": 160 },
+        "location": { "type": "string", "maxLength": 160 },
+        "phone": { "type": "string", "maxLength": 60 },
+        "email": { "type": "string", "maxLength": 160 },
+        "summary": { "type": "string", "maxLength": 1200 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "name", "createdAt", "updatedAt"]
+    },
+    "ScheduleEventItem": {
+      "title": "ScheduleEventItem",
+      "description": "A scheduled event or Kanban task.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "description": { "type": "string", "maxLength": 1000 },
+        "date": { "type": "string", "maxLength": 20 },
+        "startTime": { "type": "string", "maxLength": 12 },
+        "endTime": { "type": "string", "maxLength": 12 },
+        "category": { "type": "string", "enum": ["work", "personal", "learning", "health", "meeting"] },
+        "priority": { "type": "string", "enum": ["low", "medium", "high"] },
+        "isCompleted": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["todo", "in_progress", "done"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "title", "date", "startTime", "endTime", "category", "priority", "createdAt", "updatedAt"]
+    },
+    "HabitItem": {
+      "title": "HabitItem",
+      "description": "A daily/weekly habit tracker item and streak metadata.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "category": { "type": "string", "enum": ["health", "mind", "code", "finance", "lifestyle"] },
+        "frequency": { "type": "string", "enum": ["daily", "weekdays", "weekends"] },
+        "targetDaysPerWeek": { "type": "integer" },
+        "completedDates": { "type": "array", "description": "Up to 365 recent YYYY-MM-DD strings" },
+        "currentStreak": { "type": "integer" },
+        "bestStreak": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "name", "category", "frequency", "targetDaysPerWeek", "createdAt", "updatedAt"]
+    },
+    "TransactionItem": {
+      "title": "TransactionItem",
+      "description": "A personal income or expense record.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "type": { "type": "string", "enum": ["income", "expense"] },
+        "category": { "type": "string", "maxLength": 80 },
+        "amount": { "type": "number" },
+        "currency": { "type": "string", "maxLength": 10 },
+        "date": { "type": "string", "maxLength": 20 },
+        "description": { "type": "string", "maxLength": 400 },
+        "account": { "type": "string", "maxLength": 80 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "type", "category", "amount", "currency", "date", "createdAt", "updatedAt"]
+    },
+    "BookItem": {
+      "title": "BookItem",
+      "description": "A book record in the personal reading library.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "author": { "type": "string", "maxLength": 160 },
+        "status": { "type": "string", "enum": ["want-to-read", "reading", "completed", "on-hold"] },
+        "rating": { "type": "integer" },
+        "currentPage": { "type": "integer" },
+        "totalPages": { "type": "integer" },
+        "genre": { "type": "string", "maxLength": 80 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "title", "author", "status", "createdAt", "updatedAt"]
+    },
+    "FixedAssetItem": {
+      "title": "FixedAssetItem",
+      "description": "A fixed asset record synced from the Asset & Procurement Toolkit.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "code": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "category": { "type": "string", "maxLength": 60 },
+        "location": { "type": "string", "maxLength": 160 },
+        "purchaseDate": { "type": "string", "maxLength": 20 },
+        "cost": { "type": "number" },
+        "salvageValue": { "type": "number" },
+        "usefulLifeYears": { "type": "number" },
+        "status": { "type": "string", "enum": ["active", "maintenance", "disposed"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "code", "name", "category", "cost", "status", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/bookmarks/{bookmarkId}": {
+      "schema": { "$ref": "#/entities/BookmarkItem" },
+      "description": "Per-user synced bookmarks and Test-Bench reviews."
+    },
+    "/users/{userId}/notes/{noteId}": {
+      "schema": { "$ref": "#/entities/NoteItem" },
+      "description": "Per-user synced Knowledge Wiki Markdown notes."
+    },
+    "/users/{userId}/preferences/{prefId}": {
+      "schema": { "$ref": "#/entities/BrandingPreference" },
+      "description": "Per-user lightweight theme and appearance preferences (doc id: branding)."
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/PrivateProfile" },
+      "description": "Per-user isolated private profile PII (doc id: profile)."
+    },
+    "/users/{userId}/events/{eventId}": {
+      "schema": { "$ref": "#/entities/ScheduleEventItem" },
+      "description": "Per-user synced Schedule & Kanban tasks."
+    },
+    "/users/{userId}/habits/{habitId}": {
+      "schema": { "$ref": "#/entities/HabitItem" },
+      "description": "Per-user synced habits and completion streaks."
+    },
+    "/users/{userId}/transactions/{txId}": {
+      "schema": { "$ref": "#/entities/TransactionItem" },
+      "description": "Per-user synced personal finance transactions."
+    },
+    "/users/{userId}/books/{bookId}": {
+      "schema": { "$ref": "#/entities/BookItem" },
+      "description": "Per-user synced reading library."
+    },
+    "/users/{userId}/assets/{assetId}": {
+      "schema": { "$ref": "#/entities/FixedAssetItem" },
+      "description": "Per-user synced fixed assets register."
+    }
+  }
+}
