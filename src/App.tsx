@@ -16,7 +16,15 @@ import {
   UserProfile,
 } from './types';
 import { storageService, INITIAL_PROFILE } from './services/storage';
-import { themeService, BrandingConfig } from './services/theme';
+import { themeService, BrandingConfig, THEMES, CardStyleId, TabStyleId, CornerRadiusId } from './services/theme';
+import {
+  AVATAR_PRESETS,
+  LOGO_PRESETS,
+  BACKGROUND_PRESETS,
+  FOREGROUND_PRESETS,
+  pickRandomPreset,
+} from './data/visualPresets';
+import { SurpriseEffects, SurpriseToastData } from './components/common/SurpriseEffects';
 import { getToolsCatalog } from './data/toolsCatalog';
 import { Header } from './components/common/Header';
 import { Sidebar } from './components/common/Sidebar';
@@ -40,10 +48,11 @@ import { HabitModule } from './components/modules/Habits/HabitModule';
 import { FinanceModule } from './components/modules/Finance/FinanceModule';
 import { BooksModule } from './components/modules/Books/BooksModule';
 import { ResourcesModule } from './components/modules/Resources/ResourcesModule';
-import { MediaStudioModule } from './components/modules/MediaStudio/MediaStudioModule';
+import { MediaStudioModule, MediaStudioSection } from './components/modules/MediaStudio/MediaStudioModule';
 import { OfflineIndicator } from './components/common/OfflineIndicator';
 import { CloudSyncControl } from './components/common/CloudSyncControl';
 import { SyncPullResult } from './services/cloudSync';
+import { workspacePrefsService, WorkspacePrefs } from './services/workspacePrefs';
 
 export default function App() {
   const [state, setState] = useState<ToolboxState>(() => storageService.load());
@@ -53,6 +62,18 @@ export default function App() {
   const [isBackupModalOpen, setIsBackupModalOpen] = useState(false);
   const [isQuickCaptureOpen, setIsQuickCaptureOpen] = useState(false);
   const [aiPrefillPrompt, setAiPrefillPrompt] = useState<string>('');
+  const [workspacePrefs, setWorkspacePrefs] = useState<WorkspacePrefs>(() =>
+    workspacePrefsService.load()
+  );
+  const [pendingMediaDrop, setPendingMediaDrop] = useState<{
+    files: File[];
+    section: MediaStudioSection;
+  } | null>(null);
+  const [surpriseToast, setSurpriseToast] = useState<SurpriseToastData | null>(null);
+  const [surpriseSnapshot, setSurpriseSnapshot] = useState<{
+    branding: BrandingConfig;
+    avatarDataUrl: string | null | undefined;
+  } | null>(null);
 
   const toolsCount = useMemo(() => getToolsCatalog().length, []);
 
@@ -62,7 +83,12 @@ export default function App() {
     themeService.save(branding);
   }, [branding]);
 
-  // Global shortcut to open Quick Capture (Alt+C)
+  // Persist sidebar and overview workspace preferences
+  useEffect(() => {
+    workspacePrefsService.save(workspacePrefs);
+  }, [workspacePrefs]);
+
+  // Global shortcut to open Quick Capture (Alt+C) & Surprise Me! (Alt+S)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (
@@ -71,11 +97,71 @@ export default function App() {
       ) {
         e.preventDefault();
         setIsQuickCaptureOpen(true);
+      } else if (e.altKey && (e.key === 's' || e.key === 'S')) {
+        e.preventDefault();
+        handleSurpriseMe();
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, []);
+  });
+
+  // Real-time GPU 3D perspective tilt + specular cursor spotlight on .vault-card
+  useEffect(() => {
+    if (branding.animationMode === 'off') return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+    let raf = 0;
+    let activeCard: HTMLElement | null = null;
+
+    const resetCard = (card: HTMLElement | null) => {
+      if (!card) return;
+      card.style.removeProperty('--rx');
+      card.style.removeProperty('--ry');
+    };
+
+    const handleMove = (e: PointerEvent) => {
+      if (e.pointerType !== 'mouse') return;
+      const target = (e.target as HTMLElement | null)?.closest?.('.vault-card') as HTMLElement | null;
+      if (target !== activeCard) {
+        resetCard(activeCard);
+        activeCard = target;
+      }
+      if (!activeCard) return;
+
+      const card = activeCard;
+      const { clientX, clientY } = e;
+      if (raf) cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        const rect = card.getBoundingClientRect();
+        if (rect.width === 0 || rect.height === 0) return;
+        const px = clientX - rect.left;
+        const py = clientY - rect.top;
+        const nx = (px / rect.width) - 0.5;
+        const ny = (py / rect.height) - 0.5;
+        const ry = (nx * 7.5).toFixed(2);
+        const rx = (-ny * 6.5).toFixed(2);
+        card.style.setProperty('--mx', `${px.toFixed(1)}px`);
+        card.style.setProperty('--my', `${py.toFixed(1)}px`);
+        card.style.setProperty('--rx', `${rx}deg`);
+        card.style.setProperty('--ry', `${ry}deg`);
+      });
+    };
+
+    const handleLeave = () => {
+      resetCard(activeCard);
+      activeCard = null;
+    };
+
+    window.addEventListener('pointermove', handleMove, { passive: true });
+    document.addEventListener('pointerleave', handleLeave);
+    return () => {
+      if (raf) cancelAnimationFrame(raf);
+      resetCard(activeCard);
+      window.removeEventListener('pointermove', handleMove);
+      document.removeEventListener('pointerleave', handleLeave);
+    };
+  }, [branding.animationMode]);
 
   // Sync to local storage on state change
   useEffect(() => {
@@ -675,6 +761,60 @@ export default function App() {
       };
     });
 
+  const handleSurpriseMe = () => {
+    if (!surpriseSnapshot) {
+      setSurpriseSnapshot({
+        branding,
+        avatarDataUrl: currentProfile.avatarDataUrl,
+      });
+    }
+
+    const themePool = THEMES.filter((tItem) => tItem.id !== branding.themeId);
+    const nextTheme = themePool[Math.floor(Math.random() * themePool.length)] || THEMES[0];
+    const nextBg = pickRandomPreset(BACKGROUND_PRESETS);
+    const nextLogo = pickRandomPreset(LOGO_PRESETS);
+    const nextAvatar = pickRandomPreset(AVATAR_PRESETS);
+    const nextFg = pickRandomPreset(FOREGROUND_PRESETS);
+    const cardChoices: CardStyleId[] = ['glass', 'gradient', 'elevated'];
+    const tabChoices: TabStyleId[] = ['pill', 'soft', 'boxed'];
+    const radiusChoices: CornerRadiusId[] = ['rounded', 'soft', 'pill'];
+
+    setBranding((prev) => ({
+      ...prev,
+      themeId: nextTheme.id,
+      customAccent: null,
+      logoDataUrl: nextLogo.src,
+      backgroundDataUrl: nextBg.src,
+      backgroundOpacity: nextBg.recommendedOpacity ?? 0.25,
+      backgroundBlur: nextBg.recommendedBlur ?? 2,
+      backgroundFit: nextBg.recommendedFit ?? 'cover',
+      foregroundDataUrl: nextFg.src,
+      foregroundOpacity: nextFg.recommendedOpacity ?? 0.14,
+      foregroundBlend: nextFg.recommendedBlend ?? 'screen',
+      cardStyle: cardChoices[Math.floor(Math.random() * cardChoices.length)],
+      tabStyle: tabChoices[Math.floor(Math.random() * tabChoices.length)],
+      cornerRadius: radiusChoices[Math.floor(Math.random() * radiusChoices.length)],
+    }));
+
+    handleUpdateProfile({ ...currentProfile, avatarDataUrl: nextAvatar.src });
+
+    setSurpriseToast({
+      id: Date.now(),
+      themeName: nextTheme.name,
+      bgName: nextBg.name,
+      logoName: nextLogo.name,
+      colors: nextTheme.swatches.slice(0, 4),
+    });
+  };
+
+  const handleUndoSurprise = () => {
+    if (!surpriseSnapshot) return;
+    setBranding(surpriseSnapshot.branding);
+    handleUpdateProfile({ ...currentProfile, avatarDataUrl: surpriseSnapshot.avatarDataUrl });
+    setSurpriseSnapshot(null);
+    setSurpriseToast(null);
+  };
+
   return (
     <div
       className="relative flex h-screen w-screen overflow-hidden selection:bg-emerald-500 selection:text-zinc-950"
@@ -699,7 +839,7 @@ export default function App() {
           <div
             className="absolute inset-0 transition-opacity duration-300"
             style={{
-              backgroundImage: `url(${branding.backgroundDataUrl})`,
+              backgroundImage: `url("${branding.backgroundDataUrl}")`,
               backgroundSize: bgSizeStyle,
               backgroundRepeat: bgRepeatStyle,
               backgroundPosition: 'center',
@@ -735,6 +875,8 @@ export default function App() {
             resourcesCount={state.resources.length}
             profile={currentProfile}
             branding={branding}
+            prefs={workspacePrefs}
+            onUpdatePrefs={setWorkspacePrefs}
           />
         )}
 
@@ -761,6 +903,7 @@ export default function App() {
               setBranding((prev) => ({ ...prev, themeId, customAccent: null }))
             }
             onToggleLanguage={handleToggleLanguage}
+            onSurpriseMe={handleSurpriseMe}
             cloudSyncSlot={
               <CloudSyncControl
                 resources={state.resources}
@@ -793,6 +936,8 @@ export default function App() {
               resourcesCount={state.resources.length}
               profile={currentProfile}
               branding={branding}
+              prefs={workspacePrefs}
+              onUpdatePrefs={setWorkspacePrefs}
             />
           )}
 
@@ -810,7 +955,20 @@ export default function App() {
                   <DashboardOverview
                     state={state}
                     toolsCount={toolsCount}
-                    onNavigate={setActiveModule}
+                    prefs={workspacePrefs}
+                    onUpdatePrefs={setWorkspacePrefs}
+                    branding={branding}
+                    onNavigate={(mod) => {
+                      if (mod === 'backup') {
+                        setIsBackupModalOpen(true);
+                      } else {
+                        setActiveModule(mod);
+                      }
+                    }}
+                    onQuickDropFiles={(files, section) => {
+                      setPendingMediaDrop({ files, section });
+                      setActiveModule('mediastudio');
+                    }}
                     onToggleHabitToday={(id) => handleToggleHabitDate(id, todayStr)}
                     onToggleEventComplete={handleToggleEventComplete}
                   />
@@ -856,6 +1014,10 @@ export default function App() {
                   <MediaStudioModule
                     onUseAsAppLogo={(dataUrl) => setBranding((prev) => ({ ...prev, logoDataUrl: dataUrl }))}
                     onUseAsProfilePhoto={(dataUrl) => handleUpdateProfile({ ...currentProfile, avatarDataUrl: dataUrl })}
+                    onSaveToNotes={handleAddNote}
+                    initialSection={pendingMediaDrop?.section}
+                    initialFiles={pendingMediaDrop?.files}
+                    onClearInitialFiles={() => setPendingMediaDrop(null)}
                   />
                 )}
 
@@ -968,7 +1130,7 @@ export default function App() {
           className="pointer-events-none fixed inset-0 z-40"
           aria-hidden="true"
           style={{
-            backgroundImage: `url(${branding.foregroundDataUrl})`,
+            backgroundImage: `url("${branding.foregroundDataUrl}")`,
             backgroundSize: 'cover',
             backgroundPosition: 'center',
             opacity: branding.foregroundOpacity,
@@ -1008,6 +1170,18 @@ export default function App() {
 
       {/* Offline Connectivity Banner */}
       <OfflineIndicator />
+
+      {/* Surprise Me! Confetti Burst & Undo Toast */}
+      <SurpriseEffects
+        toast={surpriseToast}
+        confettiEnabled={branding.animationMode !== 'off'}
+        onUndo={handleUndoSurprise}
+        onRemixAgain={handleSurpriseMe}
+        onDismiss={() => {
+          setSurpriseToast(null);
+          setSurpriseSnapshot(null);
+        }}
+      />
     </div>
   );
 }

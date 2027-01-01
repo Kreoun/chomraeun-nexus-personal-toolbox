@@ -181,7 +181,7 @@ export const ToolsVaultModule: React.FC<ToolsVaultModuleProps> = ({
               <Wrench className="w-4 h-4" />
             </div>
             <div>
-              <h2 className="text-xl font-bold tracking-tight text-zinc-100 leading-tight">
+              <h2 className="text-2xl md:text-3xl font-extrabold tracking-tight text-zinc-100 title-3d leading-tight">
                 {t.toolsTitle}
               </h2>
               <p className="text-xs text-zinc-400 tabular-nums">
@@ -337,8 +337,8 @@ export const ToolsVaultModule: React.FC<ToolsVaultModuleProps> = ({
               >
                 <div className="relative z-10 space-y-3">
                   <div className="flex items-start justify-between gap-3">
-                    <div className="w-10 h-10 icon-emblem shrink-0">
-                      <Icon className="w-4 h-4" />
+                    <div className="w-11 h-11 icon-emblem shrink-0">
+                      <Icon className="w-5 h-5" />
                     </div>
                     <button
                       type="button"
@@ -351,12 +351,12 @@ export const ToolsVaultModule: React.FC<ToolsVaultModuleProps> = ({
                       title={isFav ? 'Remove favorite' : 'Pin to favorites'}
                       aria-label={isFav ? 'Remove favorite' : 'Pin to favorites'}
                     >
-                      <Star className={`w-3.5 h-3.5 ${isFav ? 'fill-amber-400' : ''}`} />
+                      <Star className={`w-4 h-4 ${isFav ? 'fill-amber-400' : ''}`} />
                     </button>
                   </div>
 
                   <div>
-                    <h3 className="text-[13.5px] font-semibold text-zinc-100 leading-snug tracking-tight group-hover:text-emerald-400 transition-colors">
+                    <h3 className="text-[15.5px] font-extrabold text-zinc-100 tool-name-3d leading-snug group-hover:text-emerald-400 transition-colors">
                       {tool.name}
                     </h3>
                     <p className="text-xs text-zinc-400 mt-1.5 line-clamp-2 leading-relaxed">
@@ -403,11 +403,11 @@ export const ToolsVaultModule: React.FC<ToolsVaultModuleProps> = ({
                 className="px-4 py-3 flex items-center justify-between gap-4 hover:bg-zinc-900/50 transition-colors cursor-pointer group"
               >
                 <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-8 h-8 icon-emblem shrink-0">
-                    <Icon className="w-3.5 h-3.5" />
+                  <div className="w-9 h-9 icon-emblem shrink-0">
+                    <Icon className="w-4 h-4" />
                   </div>
                   <div className="min-w-0">
-                    <div className="text-xs font-semibold text-zinc-100 group-hover:text-emerald-400 transition-colors truncate">
+                    <div className="text-[14px] font-extrabold text-zinc-100 tool-name-3d group-hover:text-emerald-400 transition-colors truncate">
                       {tool.name}
                     </div>
                     <div className="text-[11px] text-zinc-400 truncate">

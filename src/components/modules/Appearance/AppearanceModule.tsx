@@ -19,6 +19,7 @@ import {
   ArrowUpRight,
   Wrench,
   Camera,
+  Shuffle,
 } from 'lucide-react';
 import {
   BrandingConfig,
@@ -40,6 +41,14 @@ import {
 import { UserProfile } from '../../../types';
 import { getTranslations } from '../../../services/i18n';
 import { storageService } from '../../../services/storage';
+import {
+  AVATAR_PRESETS,
+  LOGO_PRESETS,
+  BACKGROUND_PRESETS,
+  FOREGROUND_PRESETS,
+  VisualPreset,
+  pickRandomPreset,
+} from '../../../data/visualPresets';
 
 interface AppearanceModuleProps {
   branding: BrandingConfig;
@@ -144,6 +153,7 @@ export const AppearanceModule: React.FC<AppearanceModuleProps> = ({
   const [activeTab, setActiveTab] = useState<StudioTab>('themes');
   const [groupFilter, setGroupFilter] = useState<'all' | 'dark' | 'vibrant' | 'light'>('all');
   const [fontFilter, setFontFilter] = useState<'all' | 'latin' | 'khmer'>('all');
+  const [brandSection, setBrandSection] = useState<'all' | 'avatar' | 'logo' | 'background' | 'foreground'>('all');
   const [notice, setNotice] = useState<string | null>(null);
 
   const t = getTranslations(branding.language);
@@ -193,6 +203,62 @@ export const AppearanceModule: React.FC<AppearanceModuleProps> = ({
       showNotice('Profile photo uploaded and applied live.');
     } catch {
       showNotice('Could not read that image file.');
+    }
+  };
+
+  const applyPresetAvatar = (preset: VisualPreset) => {
+    if (!profile || !onUpdateProfile) return;
+    onUpdateProfile({ ...profile, avatarDataUrl: preset.src });
+    showNotice(`Profile avatar switched to ${preset.name}.`);
+  };
+
+  const applyPresetLogo = (preset: VisualPreset) => {
+    onUpdateBranding({ ...branding, logoDataUrl: preset.src });
+    showNotice(`Logo switched to ${preset.name}.`);
+  };
+
+  const applyPresetBackground = (preset: VisualPreset) => {
+    onUpdateBranding({
+      ...branding,
+      backgroundDataUrl: preset.src,
+      backgroundOpacity: preset.recommendedOpacity ?? branding.backgroundOpacity,
+      backgroundBlur: preset.recommendedBlur ?? branding.backgroundBlur,
+      backgroundFit: preset.recommendedFit ?? branding.backgroundFit,
+    });
+    showNotice(`Background switched to ${preset.name}.`);
+  };
+
+  const applyPresetForeground = (preset: VisualPreset) => {
+    onUpdateBranding({
+      ...branding,
+      foregroundDataUrl: preset.src,
+      foregroundOpacity: preset.recommendedOpacity ?? branding.foregroundOpacity,
+      foregroundBlend: preset.recommendedBlend ?? branding.foregroundBlend,
+    });
+    showNotice(`Foreground overlay switched to ${preset.name}.`);
+  };
+
+  const handleShuffleAllVisuals = () => {
+    const nextBg = pickRandomPreset(BACKGROUND_PRESETS);
+    const nextFg = pickRandomPreset(FOREGROUND_PRESETS);
+    const nextLogo = pickRandomPreset(LOGO_PRESETS);
+    onUpdateBranding({
+      ...branding,
+      logoDataUrl: nextLogo.src,
+      backgroundDataUrl: nextBg.src,
+      backgroundOpacity: nextBg.recommendedOpacity ?? 0.4,
+      backgroundBlur: nextBg.recommendedBlur ?? 0,
+      backgroundFit: nextBg.recommendedFit ?? 'cover',
+      foregroundDataUrl: nextFg.src,
+      foregroundOpacity: nextFg.recommendedOpacity ?? 0.18,
+      foregroundBlend: nextFg.recommendedBlend ?? 'screen',
+    });
+    if (profile && onUpdateProfile) {
+      const nextAv = pickRandomPreset(AVATAR_PRESETS);
+      onUpdateProfile({ ...profile, avatarDataUrl: nextAv.src });
+      showNotice(`Shuffled all visuals: ${nextAv.name} · ${nextLogo.name} · ${nextBg.name} · ${nextFg.name}`);
+    } else {
+      showNotice(`Shuffled visuals: ${nextLogo.name} · ${nextBg.name} · ${nextFg.name}`);
     }
   };
 
@@ -801,316 +867,539 @@ export const AppearanceModule: React.FC<AppearanceModuleProps> = ({
 
       {/* TAB 5: LOGO & LAYERS */}
       {activeTab === 'brand' && (
-        <section className="grid grid-cols-1 md:grid-cols-2 gap-5">
-          {/* 0. Profile Photo Upload */}
-          {profile && onUpdateProfile && (
-            <div className="vault-card space-y-4">
-              <div className="relative z-10 flex items-center justify-between">
-                <div className="text-sm font-semibold text-zinc-100">Profile Photo</div>
-                {profile.avatarDataUrl && (
-                  <button
-                    type="button"
-                    onClick={() => onUpdateProfile({ ...profile, avatarDataUrl: null })}
-                    className="text-xs text-rose-400 hover:underline flex items-center gap-1 cursor-pointer"
-                  >
-                    <Trash2 className="w-3 h-3" /> Remove
-                  </button>
-                )}
-              </div>
+        <div className="space-y-5">
+          {/* Quick Visual Library Toolbar */}
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <div className="tab-strip self-start overflow-x-auto no-scrollbar max-w-full">
+              {[
+                { id: 'all', label: 'All Layers' },
+                ...(profile && onUpdateProfile ? [{ id: 'avatar', label: `Avatars (${AVATAR_PRESETS.length})` }] : []),
+                { id: 'logo', label: `Logos (${LOGO_PRESETS.length})` },
+                { id: 'background', label: `Backgrounds (${BACKGROUND_PRESETS.length})` },
+                { id: 'foreground', label: `Foregrounds (${FOREGROUND_PRESETS.length})` },
+              ].map((s) => (
+                <button
+                  key={s.id}
+                  type="button"
+                  data-active={brandSection === s.id}
+                  onClick={() => setBrandSection(s.id as typeof brandSection)}
+                  className="tab-btn"
+                >
+                  <span>{s.label}</span>
+                </button>
+              ))}
+            </div>
 
-              <div className="relative z-10 h-28 rounded-lg bg-zinc-950 border border-dashed border-zinc-700 flex items-center justify-center overflow-hidden">
-                {profile.avatarDataUrl ? (
-                  <img
-                    src={profile.avatarDataUrl}
-                    alt={profile.name}
-                    className="h-24 w-24 rounded-2xl object-cover border border-zinc-700"
-                  />
-                ) : (
-                  <div className="text-center text-xs text-zinc-500">
-                    <Camera className="w-6 h-6 mx-auto mb-1 opacity-60" />
-                    No profile photo uploaded
-                  </div>
-                )}
-              </div>
-
-              <input
-                ref={avatarInputRef}
-                type="file"
-                accept="image/*"
-                onChange={(e) => {
-                  handleAvatarUpload(e.target.files?.[0]);
-                  if (avatarInputRef.current) avatarInputRef.current.value = '';
-                }}
-                className="hidden"
-              />
+            <div className="flex items-center gap-2 flex-wrap">
               <button
                 type="button"
-                onClick={() => avatarInputRef.current?.click()}
-                className="relative z-10 w-full py-2 text-xs font-semibold rounded-lg btn-accent cursor-pointer flex items-center justify-center gap-1.5"
+                onClick={handleShuffleAllVisuals}
+                className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold btn-accent rounded-lg cursor-pointer whitespace-nowrap"
               >
-                <Upload className="w-3.5 h-3.5" />
-                Upload Profile Photo
+                <Shuffle className="w-3.5 h-3.5" />
+                Shuffle All Visuals
               </button>
-              <p className="relative z-10 text-[11px] text-zinc-400">
-                Displays on your Profile & CV page and sidebar footer.
-              </p>
-            </div>
-          )}
-
-          {/* 1. Logo Upload */}
-          <div className="vault-card space-y-4">
-            <div className="relative z-10 flex items-center justify-between">
-              <div className="text-sm font-semibold text-zinc-100">Custom Logo</div>
-              {branding.logoDataUrl && (
-                <button
-                  type="button"
-                  onClick={() => onUpdateBranding({ ...branding, logoDataUrl: null })}
-                  className="text-xs text-rose-400 hover:underline flex items-center gap-1 cursor-pointer"
-                >
-                  <Trash2 className="w-3 h-3" /> Remove
-                </button>
-              )}
-            </div>
-
-            <div className="relative z-10 h-28 rounded-lg bg-zinc-950 border border-dashed border-zinc-700 flex items-center justify-center overflow-hidden">
-              {branding.logoDataUrl ? (
-                <img
-                  src={branding.logoDataUrl}
-                  alt="Uploaded logo preview"
-                  className="max-h-20 max-w-full object-contain"
-                />
-              ) : (
-                <div className="text-center text-xs text-zinc-500">
-                  <ImageIcon className="w-6 h-6 mx-auto mb-1 opacity-60" />
-                  No custom logo uploaded
-                </div>
-              )}
-            </div>
-
-            <input
-              ref={logoInputRef}
-              type="file"
-              accept="image/*"
-              onChange={(e) => handleImageUpload(e.target.files?.[0], 'logoDataUrl', 360)}
-              className="hidden"
-            />
-            <button
-              type="button"
-              onClick={() => logoInputRef.current?.click()}
-              className="relative z-10 w-full py-2 text-xs font-semibold rounded-lg btn-accent cursor-pointer flex items-center justify-center gap-1.5"
-            >
-              <Upload className="w-3.5 h-3.5" />
-              Upload Logo Image
-            </button>
-
-            <div className="relative z-10 space-y-2.5 pt-2 border-t border-zinc-800">
-              <div>
-                <label className="block text-[11px] text-zinc-400 mb-1">Site Name</label>
-                <input
-                  type="text"
-                  value={branding.siteName}
-                  onChange={(e) => onUpdateBranding({ ...branding, siteName: e.target.value })}
-                  className="w-full px-3 py-1.5 text-xs bg-zinc-950 border border-zinc-800 rounded-lg text-zinc-100 focus:outline-none focus:border-emerald-400"
-                />
-              </div>
-              <div>
-                <label className="block text-[11px] text-zinc-400 mb-1">Site Tagline</label>
-                <input
-                  type="text"
-                  value={branding.siteTagline}
-                  onChange={(e) => onUpdateBranding({ ...branding, siteTagline: e.target.value })}
-                  className="w-full px-3 py-1.5 text-xs bg-zinc-950 border border-zinc-800 rounded-lg text-zinc-100 focus:outline-none focus:border-emerald-400"
-                />
-              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  onUpdateBranding({
+                    ...branding,
+                    logoDataUrl: null,
+                    backgroundDataUrl: null,
+                    foregroundDataUrl: null,
+                  });
+                  if (profile && onUpdateProfile) {
+                    onUpdateProfile({ ...profile, avatarDataUrl: null });
+                  }
+                  showNotice('Cleared custom and preset visuals.');
+                }}
+                className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-zinc-900 hover:bg-zinc-800 text-zinc-300 border border-zinc-800 rounded-lg cursor-pointer whitespace-nowrap"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                Clear Visuals
+              </button>
             </div>
           </div>
 
-          {/* 2. Background Layer Upload */}
-          <div className="vault-card space-y-4">
-            <div className="relative z-10 flex items-center justify-between">
-              <div className="text-sm font-semibold text-zinc-100">Background Layer</div>
-              {branding.backgroundDataUrl && (
-                <button
-                  type="button"
-                  onClick={() => onUpdateBranding({ ...branding, backgroundDataUrl: null })}
-                  className="text-xs text-rose-400 hover:underline flex items-center gap-1 cursor-pointer"
-                >
-                  <Trash2 className="w-3 h-3" /> Remove
-                </button>
-              )}
-            </div>
-
-            <div className="relative z-10 h-28 rounded-lg bg-zinc-950 border border-dashed border-zinc-700 flex items-center justify-center overflow-hidden">
-              {branding.backgroundDataUrl ? (
-                <img
-                  src={branding.backgroundDataUrl}
-                  alt="Uploaded background preview"
-                  className="w-full h-full object-cover"
-                />
-              ) : (
-                <div className="text-center text-xs text-zinc-500">
-                  <ImageIcon className="w-6 h-6 mx-auto mb-1 opacity-60" />
-                  Animated theme aurora active
-                </div>
-              )}
-            </div>
-
-            <input
-              ref={bgInputRef}
-              type="file"
-              accept="image/*"
-              onChange={(e) => handleImageUpload(e.target.files?.[0], 'backgroundDataUrl', 1400)}
-              className="hidden"
-            />
-            <button
-              type="button"
-              onClick={() => bgInputRef.current?.click()}
-              className="relative z-10 w-full py-2 text-xs font-semibold rounded-lg btn-accent cursor-pointer flex items-center justify-center gap-1.5"
-            >
-              <Upload className="w-3.5 h-3.5" />
-              Upload Background Image
-            </button>
-
-            <div className="relative z-10 space-y-2.5 pt-2 border-t border-zinc-800 text-xs">
-              <div>
-                <div className="flex justify-between text-[11px] text-zinc-400 mb-1">
-                  <span>Opacity</span>
-                  <span className="font-mono tabular-nums">{Math.round(branding.backgroundOpacity * 100)}%</span>
-                </div>
-                <input
-                  type="range"
-                  min={0.05}
-                  max={0.9}
-                  step={0.05}
-                  value={branding.backgroundOpacity}
-                  onChange={(e) =>
-                    onUpdateBranding({ ...branding, backgroundOpacity: Number(e.target.value) })
-                  }
-                  className="w-full accent-emerald-400"
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <div className="flex justify-between text-[11px] text-zinc-400 mb-1">
-                    <span>Blur</span>
-                    <span className="font-mono tabular-nums">{branding.backgroundBlur}px</span>
+          <section className={`grid grid-cols-1 gap-5 ${brandSection === 'all' ? 'md:grid-cols-2' : ''}`}>
+            {/* 0. Profile Avatar Switcher & Upload */}
+            {profile && onUpdateProfile && (brandSection === 'all' || brandSection === 'avatar') && (
+              <div className="vault-card space-y-4">
+                <div className="relative z-10 flex items-center justify-between gap-2">
+                  <div>
+                    <div className="text-sm font-semibold text-zinc-100">Profile Avatar</div>
+                    <div className="text-[11px] text-zinc-400">Pick from {AVATAR_PRESETS.length} built-in avatars or upload your own</div>
                   </div>
-                  <input
-                    type="range"
-                    min={0}
-                    max={24}
-                    step={1}
-                    value={branding.backgroundBlur}
-                    onChange={(e) =>
-                      onUpdateBranding({ ...branding, backgroundBlur: Number(e.target.value) })
-                    }
-                    className="w-full accent-emerald-400"
-                  />
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => applyPresetAvatar(pickRandomPreset(AVATAR_PRESETS))}
+                      className="text-xs text-emerald-400 hover:underline flex items-center gap-1 cursor-pointer"
+                    >
+                      <Shuffle className="w-3 h-3" /> Random
+                    </button>
+                    {profile.avatarDataUrl && (
+                      <button
+                        type="button"
+                        onClick={() => onUpdateProfile({ ...profile, avatarDataUrl: null })}
+                        className="text-xs text-rose-400 hover:underline flex items-center gap-1 cursor-pointer"
+                      >
+                        <Trash2 className="w-3 h-3" /> Clear
+                      </button>
+                    )}
+                  </div>
                 </div>
-                <div>
-                  <label className="block text-[11px] text-zinc-400 mb-1">Fit Mode</label>
-                  <select
-                    value={branding.backgroundFit}
-                    onChange={(e) =>
-                      onUpdateBranding({ ...branding, backgroundFit: e.target.value as BackgroundFit })
-                    }
-                    className="w-full px-2 py-1 text-xs bg-zinc-950 border border-zinc-800 rounded-md text-zinc-100"
-                  >
-                    <option value="cover">Cover</option>
-                    <option value="contain">Contain</option>
-                    <option value="repeat">Tile</option>
-                  </select>
+
+                <div className="relative z-10 flex items-center gap-3">
+                  <div className="h-20 w-20 rounded-2xl bg-zinc-950 border border-zinc-700 flex items-center justify-center overflow-hidden shrink-0">
+                    {profile.avatarDataUrl ? (
+                      <img
+                        src={profile.avatarDataUrl}
+                        alt={profile.name}
+                        referrerPolicy="no-referrer"
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      <Camera className="w-6 h-6 text-zinc-500 opacity-60" />
+                    )}
+                  </div>
+                  <div className="flex-1 space-y-2">
+                    <input
+                      ref={avatarInputRef}
+                      type="file"
+                      accept="image/*"
+                      onChange={(e) => {
+                        handleAvatarUpload(e.target.files?.[0]);
+                        if (avatarInputRef.current) avatarInputRef.current.value = '';
+                      }}
+                      className="hidden"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => avatarInputRef.current?.click()}
+                      className="w-full py-2 text-xs font-semibold rounded-lg bg-zinc-950 hover:bg-zinc-800 border border-zinc-700 text-zinc-100 cursor-pointer flex items-center justify-center gap-1.5"
+                    >
+                      <Upload className="w-3.5 h-3.5 text-emerald-400" />
+                      Upload Custom Photo (Optional)
+                    </button>
+                    <p className="text-[11px] text-zinc-400">
+                      Applied across your Profile &amp; CV page and sidebar footer.
+                    </p>
+                  </div>
+                </div>
+
+                <div className={`relative z-10 grid gap-2 pt-2 border-t border-zinc-800 ${brandSection === 'avatar' ? 'grid-cols-3 sm:grid-cols-6' : 'grid-cols-6'}`}>
+                  {AVATAR_PRESETS.map((preset) => {
+                    const active = profile.avatarDataUrl === preset.src;
+                    return (
+                      <button
+                        key={preset.id}
+                        type="button"
+                        onClick={() => applyPresetAvatar(preset)}
+                        title={`${preset.name} · ${preset.category}`}
+                        className={`group relative aspect-square rounded-xl overflow-hidden border transition-transform hover:scale-105 cursor-pointer ${
+                          active ? 'border-emerald-400 ring-2 ring-emerald-400/50' : 'border-zinc-800 hover:border-zinc-500'
+                        }`}
+                      >
+                        <img src={preset.src} alt={preset.name} referrerPolicy="no-referrer" className="w-full h-full object-cover" />
+                        {active && (
+                          <span className="absolute top-1 right-1 w-4 h-4 rounded-full bg-emerald-400 text-zinc-950 flex items-center justify-center">
+                            <Check className="w-2.5 h-2.5" />
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
-            </div>
-          </div>
+            )}
 
-          {/* 3. Foreground Overlay Upload */}
-          <div className="vault-card space-y-4">
-            <div className="relative z-10 flex items-center justify-between">
-              <div className="text-sm font-semibold text-zinc-100">Foreground Overlay</div>
-              {branding.foregroundDataUrl && (
+            {/* 1. Logo Switcher & Upload */}
+            {(brandSection === 'all' || brandSection === 'logo') && (
+              <div className="vault-card space-y-4">
+                <div className="relative z-10 flex items-center justify-between gap-2">
+                  <div>
+                    <div className="text-sm font-semibold text-zinc-100">Workspace Logo</div>
+                    <div className="text-[11px] text-zinc-400">Switch between {LOGO_PRESETS.length} vector marks or upload your own</div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => applyPresetLogo(pickRandomPreset(LOGO_PRESETS))}
+                      className="text-xs text-emerald-400 hover:underline flex items-center gap-1 cursor-pointer"
+                    >
+                      <Shuffle className="w-3 h-3" /> Random
+                    </button>
+                    {branding.logoDataUrl && (
+                      <button
+                        type="button"
+                        onClick={() => onUpdateBranding({ ...branding, logoDataUrl: null })}
+                        className="text-xs text-rose-400 hover:underline flex items-center gap-1 cursor-pointer"
+                      >
+                        <Trash2 className="w-3 h-3" /> Clear
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                <div className="relative z-10 flex items-center gap-3">
+                  <div className="h-20 w-20 rounded-2xl bg-zinc-950 border border-zinc-700 flex items-center justify-center overflow-hidden shrink-0 p-2">
+                    {branding.logoDataUrl ? (
+                      <img
+                        src={branding.logoDataUrl}
+                        alt="Active logo preview"
+                        referrerPolicy="no-referrer"
+                        className="max-h-full max-w-full object-contain rounded-lg"
+                      />
+                    ) : (
+                      <ImageIcon className="w-6 h-6 text-zinc-500 opacity-60" />
+                    )}
+                  </div>
+                  <div className="flex-1 space-y-2">
+                    <input
+                      ref={logoInputRef}
+                      type="file"
+                      accept="image/*"
+                      onChange={(e) => handleImageUpload(e.target.files?.[0], 'logoDataUrl', 360)}
+                      className="hidden"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => logoInputRef.current?.click()}
+                      className="w-full py-2 text-xs font-semibold rounded-lg bg-zinc-950 hover:bg-zinc-800 border border-zinc-700 text-zinc-100 cursor-pointer flex items-center justify-center gap-1.5"
+                    >
+                      <Upload className="w-3.5 h-3.5 text-emerald-400" />
+                      Upload Custom Logo (Optional)
+                    </button>
+                    <p className="text-[11px] text-zinc-400">
+                      Shown in the sidebar brand header and exported workspace theme pack.
+                    </p>
+                  </div>
+                </div>
+
+                <div className={`relative z-10 grid gap-2 pt-2 border-t border-zinc-800 ${brandSection === 'logo' ? 'grid-cols-4 sm:grid-cols-8' : 'grid-cols-4 sm:grid-cols-8'}`}>
+                  {LOGO_PRESETS.map((preset) => {
+                    const active = branding.logoDataUrl === preset.src;
+                    return (
+                      <button
+                        key={preset.id}
+                        type="button"
+                        onClick={() => applyPresetLogo(preset)}
+                        title={`${preset.name} · ${preset.category}`}
+                        className={`group relative aspect-square rounded-xl overflow-hidden border bg-zinc-950 transition-transform hover:scale-105 cursor-pointer ${
+                          active ? 'border-emerald-400 ring-2 ring-emerald-400/50' : 'border-zinc-800 hover:border-zinc-500'
+                        }`}
+                      >
+                        <img src={preset.src} alt={preset.name} referrerPolicy="no-referrer" className="w-full h-full object-contain" />
+                        {active && (
+                          <span className="absolute top-0.5 right-0.5 w-3.5 h-3.5 rounded-full bg-emerald-400 text-zinc-950 flex items-center justify-center">
+                            <Check className="w-2.5 h-2.5" />
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="relative z-10 grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2 border-t border-zinc-800">
+                  <div>
+                    <label className="block text-[11px] text-zinc-400 mb-1">Site Name</label>
+                    <input
+                      type="text"
+                      value={branding.siteName}
+                      onChange={(e) => onUpdateBranding({ ...branding, siteName: e.target.value })}
+                      className="w-full px-3 py-1.5 text-xs bg-zinc-950 border border-zinc-800 rounded-lg text-zinc-100 focus:outline-none focus:border-emerald-400"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] text-zinc-400 mb-1">Site Tagline</label>
+                    <input
+                      type="text"
+                      value={branding.siteTagline}
+                      onChange={(e) => onUpdateBranding({ ...branding, siteTagline: e.target.value })}
+                      className="w-full px-3 py-1.5 text-xs bg-zinc-950 border border-zinc-800 rounded-lg text-zinc-100 focus:outline-none focus:border-emerald-400"
+                    />
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* 2. Background Layer Switcher & Upload */}
+            {(brandSection === 'all' || brandSection === 'background') && (
+              <div className="vault-card space-y-4">
+                <div className="relative z-10 flex items-center justify-between gap-2">
+                  <div>
+                    <div className="text-sm font-semibold text-zinc-100">Background Layer</div>
+                    <div className="text-[11px] text-zinc-400">Choose from {BACKGROUND_PRESETS.length} wallpapers &amp; patterns or upload your own</div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => applyPresetBackground(pickRandomPreset(BACKGROUND_PRESETS))}
+                      className="text-xs text-emerald-400 hover:underline flex items-center gap-1 cursor-pointer"
+                    >
+                      <Shuffle className="w-3 h-3" /> Random
+                    </button>
+                    {branding.backgroundDataUrl && (
+                      <button
+                        type="button"
+                        onClick={() => onUpdateBranding({ ...branding, backgroundDataUrl: null })}
+                        className="text-xs text-rose-400 hover:underline flex items-center gap-1 cursor-pointer"
+                      >
+                        <Trash2 className="w-3 h-3" /> Clear
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                <div className="relative z-10 h-24 rounded-lg bg-zinc-950 border border-zinc-700 flex items-center justify-center overflow-hidden">
+                  {branding.backgroundDataUrl ? (
+                    <img
+                      src={branding.backgroundDataUrl}
+                      alt="Active background preview"
+                      referrerPolicy="no-referrer"
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <div className="text-center text-xs text-zinc-500">
+                      <ImageIcon className="w-5 h-5 mx-auto mb-1 opacity-60" />
+                      Animated theme aurora active
+                    </div>
+                  )}
+                </div>
+
+                <div className={`relative z-10 grid gap-2 ${brandSection === 'background' ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-4'}`}>
+                  {BACKGROUND_PRESETS.map((preset) => {
+                    const active = branding.backgroundDataUrl === preset.src;
+                    return (
+                      <button
+                        key={preset.id}
+                        type="button"
+                        onClick={() => applyPresetBackground(preset)}
+                        title={`${preset.name} · ${preset.category}`}
+                        className={`group relative aspect-[16/10] rounded-lg overflow-hidden border text-left cursor-pointer ${
+                          active ? 'border-emerald-400 ring-2 ring-emerald-400/50' : 'border-zinc-800 hover:border-zinc-500'
+                        }`}
+                      >
+                        <img src={preset.src} alt={preset.name} referrerPolicy="no-referrer" className="w-full h-full object-cover" />
+                        <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/40 to-transparent px-1.5 py-1">
+                          <div className="text-[10px] font-medium text-zinc-100 truncate">{preset.name}</div>
+                        </div>
+                        {active && (
+                          <span className="absolute top-1 right-1 w-4 h-4 rounded-full bg-emerald-400 text-zinc-950 flex items-center justify-center">
+                            <Check className="w-2.5 h-2.5" />
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <input
+                  ref={bgInputRef}
+                  type="file"
+                  accept="image/*"
+                  onChange={(e) => handleImageUpload(e.target.files?.[0], 'backgroundDataUrl', 1400)}
+                  className="hidden"
+                />
                 <button
                   type="button"
-                  onClick={() => onUpdateBranding({ ...branding, foregroundDataUrl: null })}
-                  className="text-xs text-rose-400 hover:underline flex items-center gap-1 cursor-pointer"
+                  onClick={() => bgInputRef.current?.click()}
+                  className="relative z-10 w-full py-2 text-xs font-semibold rounded-lg bg-zinc-950 hover:bg-zinc-800 border border-zinc-700 text-zinc-100 cursor-pointer flex items-center justify-center gap-1.5"
                 >
-                  <Trash2 className="w-3 h-3" /> Remove
+                  <Upload className="w-3.5 h-3.5 text-emerald-400" />
+                  Upload Custom Background (Optional)
                 </button>
-              )}
-            </div>
 
-            <div className="relative z-10 h-28 rounded-lg bg-zinc-950 border border-dashed border-zinc-700 flex items-center justify-center overflow-hidden">
-              {branding.foregroundDataUrl ? (
-                <img
-                  src={branding.foregroundDataUrl}
-                  alt="Uploaded foreground preview"
-                  className="max-h-24 max-w-full object-contain"
-                />
-              ) : (
-                <div className="text-center text-xs text-zinc-500">
-                  <Layers className="w-6 h-6 mx-auto mb-1 opacity-60" />
-                  Upload pattern, texture, or frame
+                <div className="relative z-10 space-y-2.5 pt-2 border-t border-zinc-800 text-xs">
+                  <div>
+                    <div className="flex justify-between text-[11px] text-zinc-400 mb-1">
+                      <span>Opacity</span>
+                      <span className="font-mono tabular-nums">{Math.round(branding.backgroundOpacity * 100)}%</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={0.05}
+                      max={0.9}
+                      step={0.05}
+                      value={branding.backgroundOpacity}
+                      onChange={(e) =>
+                        onUpdateBranding({ ...branding, backgroundOpacity: Number(e.target.value) })
+                      }
+                      className="w-full accent-emerald-400"
+                    />
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <div className="flex justify-between text-[11px] text-zinc-400 mb-1">
+                        <span>Blur</span>
+                        <span className="font-mono tabular-nums">{branding.backgroundBlur}px</span>
+                      </div>
+                      <input
+                        type="range"
+                        min={0}
+                        max={24}
+                        step={1}
+                        value={branding.backgroundBlur}
+                        onChange={(e) =>
+                          onUpdateBranding({ ...branding, backgroundBlur: Number(e.target.value) })
+                        }
+                        className="w-full accent-emerald-400"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] text-zinc-400 mb-1">Fit Mode</label>
+                      <select
+                        value={branding.backgroundFit}
+                        onChange={(e) =>
+                          onUpdateBranding({ ...branding, backgroundFit: e.target.value as BackgroundFit })
+                        }
+                        className="w-full px-2 py-1 text-xs bg-zinc-950 border border-zinc-800 rounded-md text-zinc-100"
+                      >
+                        <option value="cover">Cover</option>
+                        <option value="contain">Contain</option>
+                        <option value="repeat">Tile</option>
+                      </select>
+                    </div>
+                  </div>
                 </div>
-              )}
-            </div>
+              </div>
+            )}
 
-            <input
-              ref={fgInputRef}
-              type="file"
-              accept="image/*"
-              onChange={(e) => handleImageUpload(e.target.files?.[0], 'foregroundDataUrl', 1200)}
-              className="hidden"
-            />
-            <button
-              type="button"
-              onClick={() => fgInputRef.current?.click()}
-              className="relative z-10 w-full py-2 text-xs font-semibold rounded-lg btn-accent cursor-pointer flex items-center justify-center gap-1.5"
-            >
-              <Upload className="w-3.5 h-3.5" />
-              Upload Foreground Layer
-            </button>
-
-            <div className="relative z-10 space-y-2.5 pt-2 border-t border-zinc-800 text-xs">
-              <div>
-                <div className="flex justify-between text-[11px] text-zinc-400 mb-1">
-                  <span>Overlay Opacity</span>
-                  <span className="font-mono tabular-nums">{Math.round(branding.foregroundOpacity * 100)}%</span>
+            {/* 3. Foreground Overlay Switcher & Upload */}
+            {(brandSection === 'all' || brandSection === 'foreground') && (
+              <div className="vault-card space-y-4">
+                <div className="relative z-10 flex items-center justify-between gap-2">
+                  <div>
+                    <div className="text-sm font-semibold text-zinc-100">Foreground Overlay</div>
+                    <div className="text-[11px] text-zinc-400">Layer {FOREGROUND_PRESETS.length} subtle textures, glows &amp; frames or upload your own</div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => applyPresetForeground(pickRandomPreset(FOREGROUND_PRESETS))}
+                      className="text-xs text-emerald-400 hover:underline flex items-center gap-1 cursor-pointer"
+                    >
+                      <Shuffle className="w-3 h-3" /> Random
+                    </button>
+                    {branding.foregroundDataUrl && (
+                      <button
+                        type="button"
+                        onClick={() => onUpdateBranding({ ...branding, foregroundDataUrl: null })}
+                        className="text-xs text-rose-400 hover:underline flex items-center gap-1 cursor-pointer"
+                      >
+                        <Trash2 className="w-3 h-3" /> Clear
+                      </button>
+                    )}
+                  </div>
                 </div>
+
+                <div className="relative z-10 h-24 rounded-lg bg-zinc-900 border border-zinc-700 flex items-center justify-center overflow-hidden">
+                  {branding.foregroundDataUrl ? (
+                    <img
+                      src={branding.foregroundDataUrl}
+                      alt="Active foreground preview"
+                      referrerPolicy="no-referrer"
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <div className="text-center text-xs text-zinc-500">
+                      <Layers className="w-5 h-5 mx-auto mb-1 opacity-60" />
+                      No foreground overlay active
+                    </div>
+                  )}
+                </div>
+
+                <div className={`relative z-10 grid gap-2 ${brandSection === 'foreground' ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-3 sm:grid-cols-4'}`}>
+                  {FOREGROUND_PRESETS.map((preset) => {
+                    const active = branding.foregroundDataUrl === preset.src;
+                    return (
+                      <button
+                        key={preset.id}
+                        type="button"
+                        onClick={() => applyPresetForeground(preset)}
+                        title={`${preset.name} · ${preset.category}`}
+                        className={`group relative aspect-[16/10] rounded-lg overflow-hidden border bg-gradient-to-br from-zinc-900 via-slate-900 to-zinc-800 text-left cursor-pointer ${
+                          active ? 'border-emerald-400 ring-2 ring-emerald-400/50' : 'border-zinc-800 hover:border-zinc-500'
+                        }`}
+                      >
+                        <img
+                          src={preset.src}
+                          alt={preset.name}
+                          referrerPolicy="no-referrer"
+                          className="w-full h-full object-cover opacity-90"
+                        />
+                        <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/40 to-transparent px-1.5 py-1">
+                          <div className="text-[10px] font-medium text-zinc-100 truncate">{preset.name}</div>
+                        </div>
+                        {active && (
+                          <span className="absolute top-1 right-1 w-4 h-4 rounded-full bg-emerald-400 text-zinc-950 flex items-center justify-center">
+                            <Check className="w-2.5 h-2.5" />
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+
                 <input
-                  type="range"
-                  min={0.02}
-                  max={0.5}
-                  step={0.02}
-                  value={branding.foregroundOpacity}
-                  onChange={(e) =>
-                    onUpdateBranding({ ...branding, foregroundOpacity: Number(e.target.value) })
-                  }
-                  className="w-full accent-emerald-400"
+                  ref={fgInputRef}
+                  type="file"
+                  accept="image/*"
+                  onChange={(e) => handleImageUpload(e.target.files?.[0], 'foregroundDataUrl', 1200)}
+                  className="hidden"
                 />
-              </div>
-              <div>
-                <label className="block text-[11px] text-zinc-400 mb-1">Blend Mode</label>
-                <select
-                  value={branding.foregroundBlend}
-                  onChange={(e) =>
-                    onUpdateBranding({
-                      ...branding,
-                      foregroundBlend: e.target.value as ForegroundBlend,
-                    })
-                  }
-                  className="w-full px-2 py-1 text-xs bg-zinc-950 border border-zinc-800 rounded-md text-zinc-100"
+                <button
+                  type="button"
+                  onClick={() => fgInputRef.current?.click()}
+                  className="relative z-10 w-full py-2 text-xs font-semibold rounded-lg bg-zinc-950 hover:bg-zinc-800 border border-zinc-700 text-zinc-100 cursor-pointer flex items-center justify-center gap-1.5"
                 >
-                  <option value="screen">Screen (Bright highlights)</option>
-                  <option value="overlay">Overlay (High contrast)</option>
-                  <option value="soft-light">Soft Light (Subtle)</option>
-                  <option value="multiply">Multiply (Darken)</option>
-                  <option value="normal">Normal</option>
-                </select>
+                  <Upload className="w-3.5 h-3.5 text-emerald-400" />
+                  Upload Custom Foreground (Optional)
+                </button>
+
+                <div className="relative z-10 space-y-2.5 pt-2 border-t border-zinc-800 text-xs">
+                  <div>
+                    <div className="flex justify-between text-[11px] text-zinc-400 mb-1">
+                      <span>Overlay Opacity</span>
+                      <span className="font-mono tabular-nums">{Math.round(branding.foregroundOpacity * 100)}%</span>
+                    </div>
+                    <input
+                      type="range"
+                      min={0.02}
+                      max={0.5}
+                      step={0.02}
+                      value={branding.foregroundOpacity}
+                      onChange={(e) =>
+                        onUpdateBranding({ ...branding, foregroundOpacity: Number(e.target.value) })
+                      }
+                      className="w-full accent-emerald-400"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] text-zinc-400 mb-1">Blend Mode</label>
+                    <select
+                      value={branding.foregroundBlend}
+                      onChange={(e) =>
+                        onUpdateBranding({
+                          ...branding,
+                          foregroundBlend: e.target.value as ForegroundBlend,
+                        })
+                      }
+                      className="w-full px-2 py-1 text-xs bg-zinc-950 border border-zinc-800 rounded-md text-zinc-100"
+                    >
+                      <option value="screen">Screen (Bright highlights)</option>
+                      <option value="overlay">Overlay (High contrast)</option>
+                      <option value="soft-light">Soft Light (Subtle)</option>
+                      <option value="multiply">Multiply (Darken)</option>
+                      <option value="normal">Normal</option>
+                    </select>
+                  </div>
+                </div>
               </div>
-            </div>
-          </div>
-        </section>
+            )}
+          </section>
+        </div>
       )}
     </div>
   );

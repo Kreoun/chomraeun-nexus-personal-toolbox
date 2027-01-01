@@ -25,12 +25,20 @@ import {
   FileDown,
   LayoutTemplate,
   User,
+  Shuffle,
 } from 'lucide-react';
 import { UserProfile, ProfileExperience, ProfileEducation, ToolboxState } from '../../../types';
 import { storageService } from '../../../services/storage';
 import { BrandingConfig, compressImageToDataUrl } from '../../../services/theme';
 import { ExportFormat, runExport } from '../../../services/exporter';
 import { CVBuilder } from './CVBuilder';
+import {
+  AVATAR_PRESETS,
+  LOGO_PRESETS,
+  BACKGROUND_PRESETS,
+  FOREGROUND_PRESETS,
+  pickRandomPreset,
+} from '../../../data/visualPresets';
 
 interface ProfileModuleProps {
   profile: UserProfile;
@@ -600,59 +608,169 @@ export const ProfileModule: React.FC<ProfileModuleProps> = ({
           </form>
         )}
 
-        {/* Quick Upload Panel: Profile Photo, Background & Foreground */}
+        {/* Quick Switcher & Upload Panel: Profile Avatar, Logo, Background & Foreground */}
         {showMediaPanel && branding && onUpdateBranding && (
-          <div className="mt-5 pt-5 border-t border-zinc-800/80 grid grid-cols-1 md:grid-cols-3 gap-4 print:hidden">
-            {/* Profile Photo */}
+          <div className="mt-5 pt-5 border-t border-zinc-800/80 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 print:hidden">
+            {/* Profile Avatar */}
             <div className="p-3.5 rounded-xl bg-zinc-950/70 border border-zinc-800 space-y-2.5">
               <div className="flex items-center justify-between text-xs font-semibold text-zinc-100">
-                <span className="flex items-center gap-1.5"><Camera className="w-3.5 h-3.5 text-emerald-400" /> Profile Photo</span>
-                {profile.avatarDataUrl && (
+                <span className="flex items-center gap-1.5"><Camera className="w-3.5 h-3.5 text-emerald-400" /> Avatar ({AVATAR_PRESETS.length})</span>
+                <div className="flex items-center gap-2">
                   <button
                     type="button"
-                    onClick={() => onUpdateProfile({ ...profile, avatarDataUrl: null })}
-                    className="text-[11px] text-rose-400 hover:underline cursor-pointer"
+                    onClick={() => {
+                      const pick = pickRandomPreset(AVATAR_PRESETS);
+                      onUpdateProfile({ ...profile, avatarDataUrl: pick.src });
+                      flashNotice(`Avatar switched to ${pick.name}.`);
+                    }}
+                    className="text-[11px] text-emerald-400 hover:underline inline-flex items-center gap-0.5 cursor-pointer"
                   >
-                    Remove
+                    <Shuffle className="w-2.5 h-2.5" /> Random
                   </button>
-                )}
+                  {profile.avatarDataUrl && (
+                    <button
+                      type="button"
+                      onClick={() => onUpdateProfile({ ...profile, avatarDataUrl: null })}
+                      className="text-[11px] text-rose-400 hover:underline cursor-pointer"
+                    >
+                      Clear
+                    </button>
+                  )}
+                </div>
               </div>
-              <div className="h-20 rounded-lg border border-dashed border-zinc-700 bg-zinc-900/50 flex items-center justify-center overflow-hidden">
-                {profile.avatarDataUrl ? (
-                  <img src={profile.avatarDataUrl} alt="Profile preview" className="h-full w-20 object-cover" />
-                ) : (
-                  <span className="text-[11px] text-zinc-500">No photo uploaded</span>
-                )}
+              <div className="grid grid-cols-6 gap-1.5">
+                {AVATAR_PRESETS.slice(0, 12).map((p) => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => {
+                      onUpdateProfile({ ...profile, avatarDataUrl: p.src });
+                      flashNotice(`Avatar switched to ${p.name}.`);
+                    }}
+                    title={p.name}
+                    className={`aspect-square rounded-lg overflow-hidden border cursor-pointer ${
+                      profile.avatarDataUrl === p.src ? 'border-emerald-400 ring-1 ring-emerald-400' : 'border-zinc-800 hover:border-zinc-500'
+                    }`}
+                  >
+                    <img src={p.src} alt={p.name} referrerPolicy="no-referrer" className="w-full h-full object-cover" />
+                  </button>
+                ))}
               </div>
               <button
                 type="button"
                 onClick={() => avatarInputRef.current?.click()}
-                className="w-full py-1.5 text-xs font-medium btn-accent rounded-lg cursor-pointer"
+                className="w-full py-1.5 text-xs font-medium bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-200 rounded-lg cursor-pointer"
               >
-                Upload Photo
+                Upload Custom Photo
               </button>
+            </div>
+
+            {/* Workspace Logo */}
+            <div className="p-3.5 rounded-xl bg-zinc-950/70 border border-zinc-800 space-y-2.5">
+              <div className="flex items-center justify-between text-xs font-semibold text-zinc-100">
+                <span className="flex items-center gap-1.5"><Layers className="w-3.5 h-3.5 text-amber-400" /> Logo ({LOGO_PRESETS.length})</span>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const pick = pickRandomPreset(LOGO_PRESETS);
+                      onUpdateBranding({ ...branding, logoDataUrl: pick.src });
+                      flashNotice(`Logo switched to ${pick.name}.`);
+                    }}
+                    className="text-[11px] text-emerald-400 hover:underline inline-flex items-center gap-0.5 cursor-pointer"
+                  >
+                    <Shuffle className="w-2.5 h-2.5" /> Random
+                  </button>
+                  {branding.logoDataUrl && (
+                    <button
+                      type="button"
+                      onClick={() => onUpdateBranding({ ...branding, logoDataUrl: null })}
+                      className="text-[11px] text-rose-400 hover:underline cursor-pointer"
+                    >
+                      Clear
+                    </button>
+                  )}
+                </div>
+              </div>
+              <div className="grid grid-cols-6 gap-1.5">
+                {LOGO_PRESETS.slice(0, 12).map((p) => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => {
+                      onUpdateBranding({ ...branding, logoDataUrl: p.src });
+                      flashNotice(`Logo switched to ${p.name}.`);
+                    }}
+                    title={p.name}
+                    className={`aspect-square rounded-lg overflow-hidden border bg-zinc-900 cursor-pointer ${
+                      branding.logoDataUrl === p.src ? 'border-emerald-400 ring-1 ring-emerald-400' : 'border-zinc-800 hover:border-zinc-500'
+                    }`}
+                  >
+                    <img src={p.src} alt={p.name} referrerPolicy="no-referrer" className="w-full h-full object-contain" />
+                  </button>
+                ))}
+              </div>
+              <div className="text-[10px] text-zinc-500 text-center py-1">
+                See all {LOGO_PRESETS.length} logos in Appearance Studio
+              </div>
             </div>
 
             {/* Background Layer */}
             <div className="p-3.5 rounded-xl bg-zinc-950/70 border border-zinc-800 space-y-2.5">
               <div className="flex items-center justify-between text-xs font-semibold text-zinc-100">
-                <span className="flex items-center gap-1.5"><ImageIcon className="w-3.5 h-3.5 text-sky-400" /> Background</span>
-                {branding.backgroundDataUrl && (
+                <span className="flex items-center gap-1.5"><ImageIcon className="w-3.5 h-3.5 text-sky-400" /> Background ({BACKGROUND_PRESETS.length})</span>
+                <div className="flex items-center gap-2">
                   <button
                     type="button"
-                    onClick={() => onUpdateBranding({ ...branding, backgroundDataUrl: null })}
-                    className="text-[11px] text-rose-400 hover:underline cursor-pointer"
+                    onClick={() => {
+                      const pick = pickRandomPreset(BACKGROUND_PRESETS);
+                      onUpdateBranding({
+                        ...branding,
+                        backgroundDataUrl: pick.src,
+                        backgroundOpacity: pick.recommendedOpacity ?? 0.4,
+                        backgroundBlur: pick.recommendedBlur ?? 0,
+                        backgroundFit: pick.recommendedFit ?? 'cover',
+                      });
+                      flashNotice(`Background switched to ${pick.name}.`);
+                    }}
+                    className="text-[11px] text-emerald-400 hover:underline inline-flex items-center gap-0.5 cursor-pointer"
                   >
-                    Remove
+                    <Shuffle className="w-2.5 h-2.5" /> Random
                   </button>
-                )}
+                  {branding.backgroundDataUrl && (
+                    <button
+                      type="button"
+                      onClick={() => onUpdateBranding({ ...branding, backgroundDataUrl: null })}
+                      className="text-[11px] text-rose-400 hover:underline cursor-pointer"
+                    >
+                      Clear
+                    </button>
+                  )}
+                </div>
               </div>
-              <div className="h-20 rounded-lg border border-dashed border-zinc-700 bg-zinc-900/50 flex items-center justify-center overflow-hidden">
-                {branding.backgroundDataUrl ? (
-                  <img src={branding.backgroundDataUrl} alt="Background preview" className="w-full h-full object-cover" />
-                ) : (
-                  <span className="text-[11px] text-zinc-500">Aurora background active</span>
-                )}
+              <div className="grid grid-cols-4 gap-1.5">
+                {BACKGROUND_PRESETS.slice(0, 8).map((p) => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => {
+                      onUpdateBranding({
+                        ...branding,
+                        backgroundDataUrl: p.src,
+                        backgroundOpacity: p.recommendedOpacity ?? 0.4,
+                        backgroundBlur: p.recommendedBlur ?? 0,
+                        backgroundFit: p.recommendedFit ?? 'cover',
+                      });
+                      flashNotice(`Background switched to ${p.name}.`);
+                    }}
+                    title={p.name}
+                    className={`aspect-[16/10] rounded-md overflow-hidden border cursor-pointer ${
+                      branding.backgroundDataUrl === p.src ? 'border-emerald-400 ring-1 ring-emerald-400' : 'border-zinc-800 hover:border-zinc-500'
+                    }`}
+                  >
+                    <img src={p.src} alt={p.name} referrerPolicy="no-referrer" className="w-full h-full object-cover" />
+                  </button>
+                ))}
               </div>
               <input
                 ref={bgInputRef}
@@ -667,7 +785,7 @@ export const ProfileModule: React.FC<ProfileModuleProps> = ({
               <button
                 type="button"
                 onClick={() => bgInputRef.current?.click()}
-                className="w-full py-1.5 text-xs font-medium btn-accent rounded-lg cursor-pointer"
+                className="w-full py-1.5 text-xs font-medium bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-200 rounded-lg cursor-pointer"
               >
                 Upload Background
               </button>
@@ -676,23 +794,57 @@ export const ProfileModule: React.FC<ProfileModuleProps> = ({
             {/* Foreground Overlay */}
             <div className="p-3.5 rounded-xl bg-zinc-950/70 border border-zinc-800 space-y-2.5">
               <div className="flex items-center justify-between text-xs font-semibold text-zinc-100">
-                <span className="flex items-center gap-1.5"><Layers className="w-3.5 h-3.5 text-purple-400" /> Foreground</span>
-                {branding.foregroundDataUrl && (
+                <span className="flex items-center gap-1.5"><Layers className="w-3.5 h-3.5 text-purple-400" /> Foreground ({FOREGROUND_PRESETS.length})</span>
+                <div className="flex items-center gap-2">
                   <button
                     type="button"
-                    onClick={() => onUpdateBranding({ ...branding, foregroundDataUrl: null })}
-                    className="text-[11px] text-rose-400 hover:underline cursor-pointer"
+                    onClick={() => {
+                      const pick = pickRandomPreset(FOREGROUND_PRESETS);
+                      onUpdateBranding({
+                        ...branding,
+                        foregroundDataUrl: pick.src,
+                        foregroundOpacity: pick.recommendedOpacity ?? 0.2,
+                        foregroundBlend: pick.recommendedBlend ?? 'screen',
+                      });
+                      flashNotice(`Foreground switched to ${pick.name}.`);
+                    }}
+                    className="text-[11px] text-emerald-400 hover:underline inline-flex items-center gap-0.5 cursor-pointer"
                   >
-                    Remove
+                    <Shuffle className="w-2.5 h-2.5" /> Random
                   </button>
-                )}
+                  {branding.foregroundDataUrl && (
+                    <button
+                      type="button"
+                      onClick={() => onUpdateBranding({ ...branding, foregroundDataUrl: null })}
+                      className="text-[11px] text-rose-400 hover:underline cursor-pointer"
+                    >
+                      Clear
+                    </button>
+                  )}
+                </div>
               </div>
-              <div className="h-20 rounded-lg border border-dashed border-zinc-700 bg-zinc-900/50 flex items-center justify-center overflow-hidden">
-                {branding.foregroundDataUrl ? (
-                  <img src={branding.foregroundDataUrl} alt="Foreground preview" className="max-h-full max-w-full object-contain" />
-                ) : (
-                  <span className="text-[11px] text-zinc-500">No overlay uploaded</span>
-                )}
+              <div className="grid grid-cols-4 gap-1.5">
+                {FOREGROUND_PRESETS.slice(0, 8).map((p) => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => {
+                      onUpdateBranding({
+                        ...branding,
+                        foregroundDataUrl: p.src,
+                        foregroundOpacity: p.recommendedOpacity ?? 0.2,
+                        foregroundBlend: p.recommendedBlend ?? 'screen',
+                      });
+                      flashNotice(`Foreground switched to ${p.name}.`);
+                    }}
+                    title={p.name}
+                    className={`aspect-[16/10] rounded-md overflow-hidden border bg-zinc-900 cursor-pointer ${
+                      branding.foregroundDataUrl === p.src ? 'border-emerald-400 ring-1 ring-emerald-400' : 'border-zinc-800 hover:border-zinc-500'
+                    }`}
+                  >
+                    <img src={p.src} alt={p.name} referrerPolicy="no-referrer" className="w-full h-full object-cover" />
+                  </button>
+                ))}
               </div>
               <input
                 ref={fgInputRef}
@@ -707,7 +859,7 @@ export const ProfileModule: React.FC<ProfileModuleProps> = ({
               <button
                 type="button"
                 onClick={() => fgInputRef.current?.click()}
-                className="w-full py-1.5 text-xs font-medium btn-accent rounded-lg cursor-pointer"
+                className="w-full py-1.5 text-xs font-medium bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-200 rounded-lg cursor-pointer"
               >
                 Upload Foreground
               </button>

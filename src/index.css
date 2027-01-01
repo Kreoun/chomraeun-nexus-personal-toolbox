@@ -37,6 +37,21 @@
   --color-emerald-400: var(--accent);
   --color-emerald-300: var(--accent-hover);
   --color-emerald-500: var(--accent);
+
+  /* Theme-aware 3D extrusion tokens */
+  --text-3d-dark: rgba(0, 0, 0, 0.72);
+  --text-3d-soft: rgba(0, 0, 0, 0.45);
+  --text-3d-glow: color-mix(in srgb, var(--accent) 28%, transparent);
+  --ledge-3d: rgba(0, 0, 0, 0.52);
+  --ledge-accent: color-mix(in srgb, var(--accent) 42%, #000000);
+}
+
+[data-mode="light"] {
+  --text-3d-dark: rgba(15, 23, 42, 0.18);
+  --text-3d-soft: rgba(15, 23, 42, 0.10);
+  --text-3d-glow: color-mix(in srgb, var(--accent) 18%, transparent);
+  --ledge-3d: rgba(15, 23, 42, 0.18);
+  --ledge-accent: color-mix(in srgb, var(--accent) 55%, #0f172a);
 }
 
 @layer base {
@@ -152,20 +167,25 @@
   backdrop-filter: blur(14px);
 }
 
-/* Refined interactive card with soft top sheen, category radial glow & smooth lift */
+/* Refined interactive 3D card with top specular rim, bottom bevel ledge & smooth lift */
 .vault-card {
   position: relative;
   overflow: hidden;
   background-color: var(--bg-surface);
   border: 1px solid var(--border-color);
   backdrop-filter: blur(14px);
+  transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+  transform-style: preserve-3d;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.06),
-    0 2px 10px -4px rgba(0, 0, 0, 0.35);
+    inset 0 1px 0 rgba(255, 255, 255, 0.10),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.25),
+    0 4px 0 0 var(--ledge-3d),
+    0 10px 22px -10px rgba(0, 0, 0, 0.55);
   transition:
-    transform 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 220ms cubic-bezier(0.16, 1, 0.3, 1),
     border-color 180ms ease,
-    box-shadow 180ms ease;
+    box-shadow 180ms cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: transform;
 }
 
 .vault-card::before {
@@ -173,120 +193,190 @@
   position: absolute;
   inset: 0;
   background: radial-gradient(
-    260px circle at 24px 20px,
-    color-mix(in srgb, var(--card-accent, var(--accent)) 16%, transparent),
-    transparent 70%
+    280px circle at var(--mx, 24px) var(--my, 20px),
+    color-mix(in srgb, var(--card-accent, var(--accent)) 24%, transparent),
+    transparent 68%
   );
-  opacity: 0.38;
+  opacity: 0.42;
+  transition: opacity 220ms ease;
+  pointer-events: none;
+}
+
+.vault-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    190px circle at var(--mx, -200px) var(--my, -200px),
+    rgba(255, 255, 255, 0.11),
+    transparent 62%
+  );
+  opacity: 0;
   transition: opacity 220ms ease;
   pointer-events: none;
 }
 
 .vault-card:hover {
-  transform: translateY(-3px);
-  border-color: color-mix(in srgb, var(--card-accent, var(--accent)) 55%, var(--border-color));
+  transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) translateY(-4px);
+  border-color: color-mix(in srgb, var(--card-accent, var(--accent)) 60%, var(--border-color));
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.12),
-    0 14px 28px -12px rgba(0, 0, 0, 0.55),
-    0 0 0 1px color-mix(in srgb, var(--card-accent, var(--accent)) 18%, transparent);
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.25),
+    0 7px 0 0 color-mix(in srgb, var(--card-accent, var(--accent)) 32%, var(--ledge-3d)),
+    0 18px 34px -12px rgba(0, 0, 0, 0.62),
+    0 0 0 1px color-mix(in srgb, var(--card-accent, var(--accent)) 22%, transparent);
 }
 
 .vault-card:hover::before {
-  opacity: 0.95;
+  opacity: 1;
+}
+
+.vault-card:hover::after {
+  opacity: 1;
+}
+
+[data-anim="off"] .vault-card,
+[data-anim="off"] .vault-card:hover {
+  transform: none;
+}
+[data-anim="off"] .vault-card::after {
+  display: none;
 }
 
 .vault-card:active {
-  transform: translateY(-1px) scale(0.992);
+  transform: perspective(900px) rotateX(0deg) rotateY(0deg) translateY(1px) scale(0.992);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 2px 0 0 var(--ledge-3d),
+    0 4px 10px -4px rgba(0, 0, 0, 0.45);
 }
 
 [data-mode="light"] .vault-card {
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.9),
-    0 2px 8px -2px rgba(15, 23, 42, 0.06),
-    0 1px 2px rgba(15, 23, 42, 0.04);
+    inset 0 1px 0 rgba(255, 255, 255, 0.96),
+    0 4px 0 0 rgba(15, 23, 42, 0.11),
+    0 10px 20px -10px rgba(15, 23, 42, 0.12);
 }
 
 [data-mode="light"] .vault-card:hover {
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 1),
-    0 14px 28px -12px rgba(15, 23, 42, 0.14),
+    0 6px 0 0 color-mix(in srgb, var(--card-accent, var(--accent)) 28%, rgba(15, 23, 42, 0.14)),
+    0 18px 32px -12px rgba(15, 23, 42, 0.18),
     0 0 0 1px color-mix(in srgb, var(--card-accent, var(--accent)) 28%, transparent);
 }
 
-/* Crisp category icon emblem inside cards and modals */
+/* Molded 3D category icon emblem inside cards and modals */
 .icon-emblem {
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 10px;
+  border-radius: 11px;
   color: var(--card-accent, var(--accent));
-  background: color-mix(in srgb, var(--card-accent, var(--accent)) 14%, transparent);
-  border: 1px solid color-mix(in srgb, var(--card-accent, var(--accent)) 28%, transparent);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
-  transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1), background-color 180ms ease;
+  background: linear-gradient(
+    145deg,
+    color-mix(in srgb, var(--card-accent, var(--accent)) 26%, transparent),
+    color-mix(in srgb, var(--card-accent, var(--accent)) 10%, transparent)
+  );
+  border: 1px solid color-mix(in srgb, var(--card-accent, var(--accent)) 38%, transparent);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    0 3px 0 0 color-mix(in srgb, var(--card-accent, var(--accent)) 22%, var(--ledge-3d)),
+    0 6px 12px -4px rgba(0, 0, 0, 0.35);
+  transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1), background-color 180ms ease, box-shadow 180ms ease;
 }
 
 .vault-card:hover .icon-emblem {
-  transform: scale(1.06);
-  background: color-mix(in srgb, var(--card-accent, var(--accent)) 22%, transparent);
+  transform: translateY(-1px) scale(1.08);
+  background: linear-gradient(
+    145deg,
+    color-mix(in srgb, var(--card-accent, var(--accent)) 34%, transparent),
+    color-mix(in srgb, var(--card-accent, var(--accent)) 14%, transparent)
+  );
 }
 
-/* Sleek segmented tab track and interactive tab buttons */
+/* Bigger, bolder 3D tactile segmented tab track and tab buttons */
 .tab-strip {
   display: flex;
   align-items: center;
-  gap: 4px;
-  padding: 4px;
+  gap: 6px;
+  padding: 5px;
   border-radius: 14px;
   background-color: color-mix(in srgb, var(--bg-app) 68%, var(--bg-elevated));
   border: 1px solid var(--border-color);
   backdrop-filter: blur(12px);
-  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.22);
+  box-shadow:
+    inset 0 2px 4px rgba(0, 0, 0, 0.28),
+    0 3px 0 0 rgba(0, 0, 0, 0.22);
 }
 
 [data-mode="light"] .tab-strip {
-  background-color: color-mix(in srgb, var(--bg-elevated) 82%, var(--bg-app));
-  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.05);
+  background-color: color-mix(in srgb, var(--bg-elevated) 84%, var(--bg-app));
+  box-shadow:
+    inset 0 2px 3px rgba(15, 23, 42, 0.07),
+    0 2px 0 0 rgba(15, 23, 42, 0.06);
 }
 
 .tab-btn {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 7px 12px;
+  gap: 7px;
+  padding: 8px 14px;
   border-radius: 10px;
-  font-size: 12px;
-  font-weight: 500;
+  font-size: 13.5px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
   white-space: nowrap;
   flex-shrink: 0;
   color: var(--text-secondary);
   border: 1px solid transparent;
+  text-shadow: 0 1px 0 var(--text-3d-soft);
   transition:
-    background-color 160ms ease,
-    color 160ms ease,
-    border-color 160ms ease,
-    box-shadow 160ms ease,
-    transform 150ms cubic-bezier(0.16, 1, 0.3, 1);
+    background-color 150ms ease,
+    color 150ms ease,
+    border-color 150ms ease,
+    box-shadow 150ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 140ms cubic-bezier(0.16, 1, 0.3, 1);
   cursor: pointer;
 }
 
 .tab-btn:hover {
   color: var(--text-primary);
-  background-color: color-mix(in srgb, var(--bg-surface) 75%, transparent);
+  transform: translateY(-1px);
+  background-color: color-mix(in srgb, var(--bg-surface) 82%, transparent);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.10),
+    0 2px 0 0 var(--ledge-3d);
+}
+
+.tab-btn:active {
+  transform: translateY(1px);
 }
 
 .tab-btn[data-active="true"] {
   color: var(--accent-text);
   background: linear-gradient(
-    135deg,
-    var(--accent),
+    180deg,
+    color-mix(in srgb, var(--accent-hover) 32%, var(--accent)),
+    var(--accent) 52%,
     color-mix(in srgb, var(--accent-2, var(--accent)) 45%, var(--accent))
   );
-  border-color: color-mix(in srgb, var(--accent-hover) 50%, transparent);
-  font-weight: 600;
+  border-color: color-mix(in srgb, var(--accent-hover) 62%, transparent);
+  font-weight: 800;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.22);
+  transform: translateY(-1px);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.28),
-    0 6px 16px -6px color-mix(in srgb, var(--accent) 55%, transparent);
+    inset 0 1px 0 rgba(255, 255, 255, 0.40),
+    0 3px 0 0 var(--ledge-accent),
+    0 8px 18px -6px color-mix(in srgb, var(--accent) 58%, transparent);
+}
+
+.tab-btn[data-active="true"]:active {
+  transform: translateY(1.5px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.25),
+    0 1px 0 0 var(--ledge-accent),
+    0 3px 8px -3px color-mix(in srgb, var(--accent) 45%, transparent);
 }
 
 .no-scrollbar {
@@ -300,23 +390,71 @@
 
 .btn-accent {
   background: linear-gradient(
-    135deg,
-    var(--accent),
-    color-mix(in srgb, var(--accent-2, var(--accent)) 35%, var(--accent))
+    180deg,
+    color-mix(in srgb, var(--accent-hover) 28%, var(--accent)),
+    var(--accent) 50%,
+    color-mix(in srgb, var(--accent-2, var(--accent)) 38%, var(--accent))
   );
   color: var(--accent-text);
+  font-weight: 700;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.18);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.22),
-    0 6px 14px -6px color-mix(in srgb, var(--accent) 50%, transparent);
-  transition: transform 150ms cubic-bezier(0.16, 1, 0.3, 1), filter 150ms ease, box-shadow 150ms ease;
+    inset 0 1px 0 rgba(255, 255, 255, 0.34),
+    0 3px 0 0 var(--ledge-accent),
+    0 8px 16px -6px color-mix(in srgb, var(--accent) 54%, transparent);
+  transition:
+    transform 140ms cubic-bezier(0.16, 1, 0.3, 1),
+    filter 150ms ease,
+    box-shadow 140ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .btn-accent:hover {
   filter: brightness(1.07);
-  transform: translateY(-1px);
+  transform: translateY(-2px);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.3),
-    0 10px 20px -8px color-mix(in srgb, var(--accent) 60%, transparent);
+    inset 0 1px 0 rgba(255, 255, 255, 0.42),
+    0 5px 0 0 var(--ledge-accent),
+    0 12px 22px -8px color-mix(in srgb, var(--accent) 64%, transparent);
+}
+
+.btn-accent:active {
+  transform: translateY(1.5px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    0 1px 0 0 var(--ledge-accent),
+    0 4px 10px -4px color-mix(in srgb, var(--accent) 48%, transparent);
+}
+
+/* Crisp 3D Extruded Titles & Tool Names */
+.title-3d {
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  text-shadow:
+    0 1px 0 var(--text-3d-dark),
+    0 2px 0 var(--text-3d-dark),
+    0 3px 0 var(--text-3d-soft),
+    0 6px 14px var(--text-3d-soft);
+}
+
+.tool-name-3d {
+  font-weight: 800;
+  letter-spacing: -0.015em;
+  text-shadow:
+    0 1px 0 var(--text-3d-dark),
+    0 2px 5px var(--text-3d-soft);
+}
+
+[data-mode="light"] .title-3d {
+  text-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.9),
+    0 2px 0 var(--text-3d-dark),
+    0 4px 10px var(--text-3d-soft);
+}
+
+[data-mode="light"] .tool-name-3d {
+  text-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.85),
+    0 2px 4px var(--text-3d-soft);
 }
 
 .gradient-title {
@@ -324,6 +462,48 @@
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
+  font-weight: 800;
+  filter:
+    drop-shadow(0 1px 0 var(--text-3d-dark))
+    drop-shadow(0 3px 0 var(--text-3d-soft))
+    drop-shadow(0 6px 12px var(--text-3d-glow));
+}
+
+/* App-wide bigger, bolder headings with subtle tactile 3D depth */
+@layer base {
+  main h1 {
+    font-size: 1.75rem;
+    font-weight: 800;
+    letter-spacing: -0.025em;
+    text-shadow:
+      0 1px 0 var(--text-3d-dark),
+      0 2px 0 var(--text-3d-dark),
+      0 4px 10px var(--text-3d-soft);
+  }
+
+  main h2 {
+    font-size: 1.45rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    text-shadow:
+      0 1px 0 var(--text-3d-dark),
+      0 2px 0 var(--text-3d-soft),
+      0 5px 12px var(--text-3d-soft);
+  }
+
+  main h3 {
+    font-weight: 700;
+    letter-spacing: -0.015em;
+    text-shadow:
+      0 1px 0 var(--text-3d-dark),
+      0 2px 4px var(--text-3d-soft);
+  }
+
+  main h2.gradient-title,
+  main h1.gradient-title,
+  .gradient-title {
+    text-shadow: none;
+  }
 }
 
 /* Dynamic Font, Corner Radius, Khmer Line-Height & Visual Style Engine */
@@ -355,7 +535,18 @@
 [data-lang="km"] h1,
 [data-lang="km"] h2,
 [data-lang="km"] h3 {
-  line-height: 1.5;
+  line-height: 1.55;
+  letter-spacing: 0;
+}
+
+[data-lang="km"] .title-3d,
+[data-lang="km"] .tool-name-3d,
+[data-lang="km"] main h1,
+[data-lang="km"] main h2,
+[data-lang="km"] main h3 {
+  text-shadow:
+    0 1px 0 var(--text-3d-dark),
+    0 3px 8px var(--text-3d-soft);
 }
 
 /* Bind vault cards & tabs to live radius + density tokens */
